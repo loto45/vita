@@ -139,6 +139,14 @@ try {
             $newPath = ($entries + $InstallDir) -join ";"
             [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
         }
+
+        $sessionEntries = @()
+        if ($env:Path) {
+            $sessionEntries = $env:Path.Split(";") | Where-Object { $_ -ne "" }
+        }
+        if (-not ($sessionEntries -contains $InstallDir)) {
+            $env:Path = "$InstallDir;$env:Path"
+        }
     }
 
     Write-Host "Installed vita $tag into $InstallDir"
@@ -146,7 +154,7 @@ try {
     if ($Activate) {
         & (Join-Path $InstallDir "vita.exe") setup --shell pwsh
     } else {
-        Write-Host "Next step: run 'vita setup --shell pwsh' in a new terminal"
+        Write-Host "Next step: run 'vita setup --shell pwsh' to configure your PowerShell profile"
     }
 } finally {
     Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
