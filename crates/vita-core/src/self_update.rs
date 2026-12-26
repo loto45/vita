@@ -331,14 +331,63 @@ fn install_extracted_binaries(
             )?;
         }
 
-        staged.persist(&destination).map_err(|err| CoreError::Io {
-            path: destination.clone(),
-            source: err.error,
-        })?;
+        #[cfg(windows)]
+        {
+            replace_binary_windows(install_dir, name, staged, &destination)?;
+        }
+
+        #[cfg(not(windows))]
+        {
+            staged.persist(&destination).map_err(|err| CoreError::Io {
+                path: destination.clone(),
+                source: err.error,
+            })?;
+        }
         installed.push(destination);
     }
 
     Ok(installed)
+}
+
+#[cfg(windows)]
+fn replace_binary_windows(
+    install_dir: &Path,
+    name: &str,
+    staged: tempfile::NamedTempFile,
+    destination: &Path,
+) -> Result<(), CoreError> {
+    let backup = install_dir.join(format!("{name}.old"));
+    if backup.exists() {
+        let _ = fs::remove_file(&backup);
+    }
+
+    let had_existing = destination.exists();
+    if had_existing {
+        fs::rename(destination, &backup).map_err(|source| CoreError::Io {
+            path: destination.to_path_buf(),
+            source,
+        })?;
+    }
+
+    if let Err(err) = staged.persist(destination) {
+        if had_existing {
+            let _ = fs::rename(&backup, destination);
+        }
+        return Err(CoreError::Io {
+            path: destination.to_path_buf(),
+            source: err.error,
+        });
+    }
+
+    if had_existing && fs::remove_file(&backup).is_err() {
+        let path_str = backup.to_string_lossy().replace('"', "");
+        let script = format!("ping 127.0.0.1 -n 2 > nul & del /F /Q \"{path_str}\"");
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", &script])
+            .spawn();
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]
