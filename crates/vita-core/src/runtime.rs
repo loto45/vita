@@ -8,7 +8,7 @@ use vita_config::{
     CONFIG_FILE_NAME, ConfigSource, ResolveOptions, ResolvedConfig, ToolSpec, ToolVersionValue,
     VitaConfig, detect_directory_tools, resolve_config,
 };
-use vita_env::{VitaPaths, is_executable_file};
+use vita_env::VitaPaths;
 use vita_plugins::{Platform, PluginError, PluginRegistry, RemoteVersion, select_matching_version};
 use vita_store::{
     InstallOutcome, InstallPlanItem, LOCKFILE_NAME, LOCKFILE_VERSION, LockedArtifact, LockedTool,
@@ -117,8 +117,7 @@ pub fn which_binary(
 ) -> Result<PathBuf, CoreError> {
     let resolved = resolve_project_config(paths, cwd, None, None, cli_overrides)?;
     for dir in resolve_active_bin_dirs(paths, &resolved) {
-        let candidate = dir.join(binary_name);
-        if is_executable_file(&candidate) {
+        if let Some(candidate) = vita_env::find_executable_in_dir(&dir, binary_name) {
             return Ok(candidate);
         }
     }
@@ -129,8 +128,7 @@ pub fn which_binary(
             if dir == shims_dir {
                 continue;
             }
-            let candidate = dir.join(binary_name);
-            if is_executable_file(&candidate) {
+            if let Some(candidate) = vita_env::find_executable_in_dir(&dir, binary_name) {
                 return Ok(candidate);
             }
         }
@@ -384,7 +382,7 @@ mod tests {
             .join("22.12.0")
             .join("bin");
         fs::create_dir_all(&bin_dir).expect("mkdir");
-        let fake_node = bin_dir.join("node");
+        let fake_node = bin_dir.join(if cfg!(windows) { "node.exe" } else { "node" });
         fs::write(&fake_node, b"#!/bin/sh\necho v22.12.0\n").expect("write node");
         #[cfg(unix)]
         {

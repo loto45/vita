@@ -80,10 +80,14 @@ impl ToolBackend for PythonBackend {
             }
             (OsKind::Macos, ArchKind::X64) => ("x86_64-apple-darwin", vec!["bin".to_string()]),
             (OsKind::Macos, ArchKind::Arm64) => ("aarch64-apple-darwin", vec!["bin".to_string()]),
-            (OsKind::Windows, ArchKind::X64) => ("x86_64-pc-windows-msvc", vec![".".to_string()]),
-            (OsKind::Windows, ArchKind::Arm64) => {
-                ("aarch64-pc-windows-msvc", vec![".".to_string()])
-            }
+            (OsKind::Windows, ArchKind::X64) => (
+                "x86_64-pc-windows-msvc",
+                vec![".".to_string(), "Scripts".to_string()],
+            ),
+            (OsKind::Windows, ArchKind::Arm64) => (
+                "aarch64-pc-windows-msvc",
+                vec![".".to_string(), "Scripts".to_string()],
+            ),
         };
 
         let releases = fetch_releases(client)?;

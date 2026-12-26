@@ -8,7 +8,9 @@ pub mod trust;
 
 pub use discovery::{
     INSTALL_META_FILE, InstallMetadata, bin_dirs_for_install_root, discover_installed_executables,
-    installed_tool_bin_dirs, is_executable_file, resolve_executable,
+    find_executable_in_dir, installed_tool_bin_dirs, is_executable_file,
+    is_windows_executable_name, normalize_windows_shim_name, resolve_executable,
+    windows_executable_candidates,
 };
 pub use dotenv::{load_dotenv_file, load_dotenv_files, parse_dotenv};
 pub use error::EnvError;

@@ -96,9 +96,23 @@ fn needs_shim_refresh(link_path: &Path, shim_binary: &Path) -> bool {
 
     #[cfg(not(unix))]
     {
-        let _ = shim_binary;
-        !link_path.exists()
+        !files_identical(link_path, shim_binary)
     }
+}
+
+#[cfg(not(unix))]
+fn files_identical(left: &Path, right: &Path) -> bool {
+    let (Ok(left_meta), Ok(right_meta)) = (fs::metadata(left), fs::metadata(right)) else {
+        return false;
+    };
+    if !left_meta.is_file() || !right_meta.is_file() || left_meta.len() != right_meta.len() {
+        return false;
+    }
+
+    let (Ok(left_bytes), Ok(right_bytes)) = (fs::read(left), fs::read(right)) else {
+        return false;
+    };
+    left_bytes == right_bytes
 }
 
 fn install_shim_entry(shim_binary: &Path, link_path: &Path) -> Result<(), CoreError> {
@@ -149,7 +163,8 @@ mod tests {
         fs::write(paths.shim_binary(), b"shim").expect("write shim");
         let tool_bin = paths.installs_dir().join("node").join("22.0.0").join("bin");
         fs::create_dir_all(&tool_bin).expect("create tool bin");
-        let node_bin = tool_bin.join("node");
+        let bin_name = if cfg!(windows) { "node.exe" } else { "node" };
+        let node_bin = tool_bin.join(bin_name);
         fs::write(&node_bin, b"node").expect("write node");
         #[cfg(unix)]
         {
@@ -158,14 +173,14 @@ mod tests {
         }
 
         let first = rebuild_shims(&paths).expect("first rebuild");
-        assert_eq!(first.created, vec!["node"]);
+        assert_eq!(first.created, vec![bin_name]);
         assert_eq!(first.removed, Vec::<String>::new());
         assert_eq!(first.total, 1);
 
         fs::remove_file(&node_bin).expect("remove node");
         let second = rebuild_shims(&paths).expect("second rebuild");
         assert_eq!(second.created, Vec::<String>::new());
-        assert_eq!(second.removed, vec!["node"]);
+        assert_eq!(second.removed, vec![bin_name]);
         assert_eq!(second.total, 0);
     }
 }

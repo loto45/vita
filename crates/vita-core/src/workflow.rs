@@ -272,7 +272,7 @@ pub fn infer_file_runner(file_path: &Path) -> Result<FileRunnerSpec, CoreError> 
             prefix_args: vec!["run"],
         }),
         Some("py") => Ok(FileRunnerSpec {
-            program: "python3",
+            program: if cfg!(windows) { "python" } else { "python3" },
             prefix_args: Vec::new(),
         }),
         Some("rb") => Ok(FileRunnerSpec {

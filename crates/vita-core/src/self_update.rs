@@ -177,6 +177,9 @@ pub fn run_self_update(
     };
 
     let installed_binaries = install_extracted_binaries(&paths.install_dir, &extracted)?;
+    if crate::shims::locate_shim_binary(paths).is_some() {
+        let _ = crate::shims::rebuild_shims(paths);
+    }
 
     Ok(SelfUpdateReport {
         current_version: current_normalized,

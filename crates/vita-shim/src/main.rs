@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use vita_config::{ResolveOptions, resolve_config};
-use vita_env::{SHIM_BINARY_NAME, VitaPaths, is_executable_file, resolve_executable};
+use vita_env::{SHIM_BINARY_NAME, VitaPaths, find_executable_in_dir, resolve_executable};
 
 fn main() -> ExitCode {
     match run() {
@@ -22,13 +22,11 @@ fn run() -> Result<ExitCode, String> {
         .next()
         .ok_or_else(|| "missing executable name in argv[0]".to_string())?;
 
-    let binary_name = Path::new(&invoked)
-        .file_name()
-        .and_then(|value| value.to_str())
-        .ok_or_else(|| "invalid executable name in argv[0]".to_string())?
-        .to_string();
+    let binary_name = resolve_invoked_binary_name(&invoked)?;
 
-    if binary_name == SHIM_BINARY_NAME || binary_name == "vita-shim" {
+    if binary_name.eq_ignore_ascii_case(SHIM_BINARY_NAME)
+        || binary_name.eq_ignore_ascii_case("vita-shim")
+    {
         return Err(
             "vita-shim must be invoked through a tool shim inside VITA_DATA_DIR/shims".to_string(),
         );
@@ -41,6 +39,21 @@ fn run() -> Result<ExitCode, String> {
 
     let forwarded_args: Vec<_> = args.collect();
     exec_target(&target, &forwarded_args)
+}
+
+fn resolve_invoked_binary_name(argv0: &std::ffi::OsStr) -> Result<String, String> {
+    #[cfg(windows)]
+    if let Ok(exe) = env::current_exe()
+        && let Some(name) = exe.file_name().and_then(|value| value.to_str())
+    {
+        return Ok(name.to_string());
+    }
+
+    Path::new(argv0)
+        .file_name()
+        .and_then(|value| value.to_str())
+        .map(str::to_string)
+        .ok_or_else(|| "invalid executable name in argv[0]".to_string())
 }
 
 fn resolve_project_executable(paths: &VitaPaths, binary_name: &str) -> Option<PathBuf> {
@@ -61,8 +74,7 @@ fn resolve_project_executable(paths: &VitaPaths, binary_name: &str) -> Option<Pa
             continue;
         };
         for bin_dir in vita_env::bin_dirs_for_install_root(&version_dir) {
-            let candidate = bin_dir.join(binary_name);
-            if is_executable_file(&candidate) {
+            if let Some(candidate) = find_executable_in_dir(&bin_dir, binary_name) {
                 return Some(candidate);
             }
         }
