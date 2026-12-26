@@ -1,0 +1,18 @@
+[package]
+name = "vita-shim"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "vita-shim"
+path = "src/main.rs"
+
+[dependencies]
+vita-config.workspace = true
+vita-env.workspace = true
+
+[lints]
+workspace = true

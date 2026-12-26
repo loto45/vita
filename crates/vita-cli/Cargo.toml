@@ -1,0 +1,28 @@
+[package]
+name = "vita-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "vita"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+vita-config.workspace = true
+vita-core.workspace = true
+vita-env.workspace = true
+vita-plugins.workspace = true
+vita-store.workspace = true
+vita-tasks.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

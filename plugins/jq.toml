@@ -1,0 +1,34 @@
+name = "jq"
+description = "Lightweight and flexible command-line JSON processor"
+strip_components = 0
+bin_paths = ["bin"]
+
+[source]
+type = "github_releases"
+repo = "jqlang/jq"
+tag_prefix = "jq-"
+
+[assets.linux-x64]
+url = "https://github.com/jqlang/jq/releases/download/{tag}/jq-linux-amd64"
+format = "raw_binary"
+binary_name = "jq"
+
+[assets.linux-arm64]
+url = "https://github.com/jqlang/jq/releases/download/{tag}/jq-linux-arm64"
+format = "raw_binary"
+binary_name = "jq"
+
+[assets.macos-x64]
+url = "https://github.com/jqlang/jq/releases/download/{tag}/jq-macos-amd64"
+format = "raw_binary"
+binary_name = "jq"
+
+[assets.macos-arm64]
+url = "https://github.com/jqlang/jq/releases/download/{tag}/jq-macos-arm64"
+format = "raw_binary"
+binary_name = "jq"
+
+[assets.windows-x64]
+url = "https://github.com/jqlang/jq/releases/download/{tag}/jq-windows-amd64.exe"
+format = "raw_binary"
+binary_name = "jq.exe"

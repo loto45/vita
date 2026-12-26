@@ -1,0 +1,29 @@
+name = "just"
+description = "Command runner written in Rust"
+strip_components = 0
+bin_paths = ["."]
+
+[source]
+type = "github_releases"
+repo = "casey/just"
+tag_prefix = ""
+
+[assets.linux-x64]
+url = "https://github.com/casey/just/releases/download/{tag}/just-{version}-x86_64-unknown-linux-musl.tar.gz"
+format = "tar_gz"
+
+[assets.linux-arm64]
+url = "https://github.com/casey/just/releases/download/{tag}/just-{version}-aarch64-unknown-linux-musl.tar.gz"
+format = "tar_gz"
+
+[assets.macos-x64]
+url = "https://github.com/casey/just/releases/download/{tag}/just-{version}-x86_64-apple-darwin.tar.gz"
+format = "tar_gz"
+
+[assets.macos-arm64]
+url = "https://github.com/casey/just/releases/download/{tag}/just-{version}-aarch64-apple-darwin.tar.gz"
+format = "tar_gz"
+
+[assets.windows-x64]
+url = "https://github.com/casey/just/releases/download/{tag}/just-{version}-x86_64-pc-windows-msvc.zip"
+format = "zip"
