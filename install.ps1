@@ -8,6 +8,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+} catch {
+}
+
 function Resolve-Target {
     $arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
     switch ($arch) {
@@ -15,6 +20,14 @@ function Resolve-Target {
         "Arm64" { return "aarch64-pc-windows-msvc" }
         default { throw "Unsupported Windows architecture: $arch" }
     }
+}
+
+function Get-HttpStatusCode {
+    param($ErrorRecord)
+    if ($ErrorRecord.Exception.Response -and $ErrorRecord.Exception.Response.StatusCode) {
+        return [int]$ErrorRecord.Exception.Response.StatusCode
+    }
+    return $null
 }
 
 function Resolve-Tag {
@@ -25,12 +38,37 @@ function Resolve-Tag {
         }
         return "v$RequestedVersion"
     }
+
     $headers = @{ "User-Agent" = "vita-installer" }
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repository/releases/latest" -Headers $headers
+    $uri = "https://api.github.com/repos/$Repository/releases/latest"
+
+    try {
+        $release = Invoke-RestMethod -Uri $uri -Headers $headers
+    } catch {
+        $status = Get-HttpStatusCode $_
+        if ($status -eq 404) {
+            throw "No published GitHub Release was found for '$Repository' yet. Check https://github.com/$Repository/releases or build from source with Cargo."
+        }
+        throw "Failed to query latest release for '$Repository' ($uri): $($_.Exception.Message)"
+    }
+
     if (-not $release.tag_name) {
-        throw "Unable to resolve latest release tag from $Repository"
+        throw "GitHub Release response for '$Repository' did not include a tag_name."
     }
     return $release.tag_name
+}
+
+function Download-ReleaseFile {
+    param([string]$Uri, [string]$OutFile, [string]$Label)
+    try {
+        Invoke-WebRequest -Uri $Uri -OutFile $OutFile -Headers @{ "User-Agent" = "vita-installer" }
+    } catch {
+        $status = Get-HttpStatusCode $_
+        if ($status -eq 404) {
+            throw "Release asset '$Label' was not found at $Uri. Verify that this release exists and includes binaries for your platform."
+        }
+        throw "Failed to download '$Label' from ${Uri}: $($_.Exception.Message)"
+    }
 }
 
 function Get-ExpectedHash {
@@ -62,8 +100,8 @@ try {
     $unpackDir = Join-Path $tempDir "unpack"
 
     Write-Host "Downloading $asset..."
-    Invoke-WebRequest -Uri "$baseUrl/$asset" -OutFile $archivePath -Headers @{ "User-Agent" = "vita-installer" }
-    Invoke-WebRequest -Uri "$baseUrl/SHA256SUMS.txt" -OutFile $sumsPath -Headers @{ "User-Agent" = "vita-installer" }
+    Download-ReleaseFile -Uri "$baseUrl/$asset" -OutFile $archivePath -Label $asset
+    Download-ReleaseFile -Uri "$baseUrl/SHA256SUMS.txt" -OutFile $sumsPath -Label "SHA256SUMS.txt"
 
     $expected = Get-ExpectedHash -SumsPath $sumsPath -AssetName $asset
     if (-not $expected) {

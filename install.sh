@@ -43,22 +43,35 @@ need_cmd() {
 download_file() {
     url="$1"
     dest="$2"
+    label="$3"
     if need_cmd curl; then
-        curl -fsSL -H "User-Agent: vita-installer" "$url" -o "$dest"
+        if ! curl -fsSL -H "User-Agent: vita-installer" "$url" -o "$dest"; then
+            printf 'error: failed to download %s from %s\n' "$label" "$url" >&2
+            printf 'Verify that release %s exists at https://github.com/%s/releases\n' "$tag" "$REPO" >&2
+            exit 1
+        fi
     elif need_cmd wget; then
-        wget -qO "$dest" "$url"
+        if ! wget -qO "$dest" "$url"; then
+            printf 'error: failed to download %s from %s\n' "$label" "$url" >&2
+            printf 'Verify that release %s exists at https://github.com/%s/releases\n' "$tag" "$REPO" >&2
+            exit 1
+        fi
     else
         printf 'error: curl or wget is required\n' >&2
         exit 1
     fi
 }
 
-fetch_text() {
+fetch_latest_release() {
     url="$1"
     if need_cmd curl; then
-        curl -fsSL -H "User-Agent: vita-installer" "$url"
+        curl -sSL -H "User-Agent: vita-installer" -w '\n%{http_code}' "$url"
     elif need_cmd wget; then
-        wget -qO- "$url"
+        if body="$(wget -qO- "$url" 2>/dev/null)"; then
+            printf '%s\n200\n' "$body"
+        else
+            printf '\n404\n'
+        fi
     else
         printf 'error: curl or wget is required\n' >&2
         exit 1
@@ -99,7 +112,23 @@ resolve_version() {
         return
     fi
 
-    tag="$(fetch_text "https://api.github.com/repos/${REPO}/releases/latest" \
+    api_url="https://api.github.com/repos/${REPO}/releases/latest"
+    response="$(fetch_latest_release "$api_url")"
+    http_code="$(printf '%s\n' "$response" | tail -n 1)"
+    body="$(printf '%s\n' "$response" | sed '$d')"
+
+    if [ "$http_code" = "404" ]; then
+        printf 'error: no published GitHub Release was found for %s yet.\n' "$REPO" >&2
+        printf 'Check https://github.com/%s/releases or build from source with Cargo.\n' "$REPO" >&2
+        exit 1
+    fi
+
+    if [ "$http_code" != "200" ]; then
+        printf 'error: failed to query %s (HTTP %s)\n' "$api_url" "$http_code" >&2
+        exit 1
+    fi
+
+    tag="$(printf '%s\n' "$body" \
         | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' \
         | head -n 1)"
 
@@ -152,8 +181,8 @@ main() {
     sums_path="${tmp_dir}/SHA256SUMS.txt"
 
     printf 'Downloading %s...\n' "$asset"
-    download_file "${base_url}/${asset}" "$archive_path"
-    download_file "${base_url}/SHA256SUMS.txt" "$sums_path"
+    download_file "${base_url}/${asset}" "$archive_path" "$asset"
+    download_file "${base_url}/SHA256SUMS.txt" "$sums_path" "SHA256SUMS.txt"
 
     expected="$(extract_expected_sha256 "$sums_path" "$asset")"
     if [ -z "$expected" ]; then
