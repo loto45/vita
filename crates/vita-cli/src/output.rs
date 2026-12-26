@@ -5,8 +5,8 @@ use serde::Serialize;
 
 const RESET: &str = "\x1b[0m";
 const BOLD: &str = "\x1b[1m";
-const DIM: &str = "\x1b[2m";
-const BRAND: &str = "\x1b[1;38;5;48m";
+const DIM: &str = "\x1b[90m";
+const BRAND: &str = "\x1b[1;92m";
 const GREEN: &str = "\x1b[1;32m";
 const CYAN: &str = "\x1b[36m";
 const YELLOW: &str = "\x1b[1;33m";
@@ -61,36 +61,36 @@ impl Theme {
     pub fn banner(self, title: &str, subtitle: &str) {
         let mark = self.brand("◆ vita");
         if subtitle.is_empty() {
-            println!("{mark} {}", self.bold(title));
+            anstream::println!("{mark} {}", self.bold(title));
         } else {
-            println!("{mark} {} {}", self.bold(title), self.dim(subtitle));
+            anstream::println!("{mark} {} {}", self.bold(title), self.dim(subtitle));
         }
     }
 
     pub fn step_ok(self, label: &str, detail: &str) {
         let icon = self.ok("✓");
         if detail.is_empty() {
-            println!("  {icon} {label}");
+            anstream::println!("  {icon} {label}");
         } else {
-            println!("  {icon} {label} {}", self.dim(detail));
+            anstream::println!("  {icon} {label} {}", self.dim(detail));
         }
     }
 
     pub fn step_info(self, label: &str, detail: &str) {
         let icon = self.accent("→");
         if detail.is_empty() {
-            println!("  {icon} {label}");
+            anstream::println!("  {icon} {label}");
         } else {
-            println!("  {icon} {label} {}", self.dim(detail));
+            anstream::println!("  {icon} {label} {}", self.dim(detail));
         }
     }
 
     pub fn step_warn(self, label: &str, detail: &str) {
         let icon = self.warn("!");
         if detail.is_empty() {
-            println!("  {icon} {label}");
+            anstream::println!("  {icon} {label}");
         } else {
-            println!("  {icon} {label} {}", self.dim(detail));
+            anstream::println!("  {icon} {label} {}", self.dim(detail));
         }
     }
 
@@ -135,5 +135,5 @@ pub fn print_error(json: bool, message: &str) {
         }
     }
     let theme = Theme::stderr();
-    eprintln!("{} {message}", theme.err("✗ error:"));
+    anstream::eprintln!("{} {message}", theme.err("✗ error:"));
 }

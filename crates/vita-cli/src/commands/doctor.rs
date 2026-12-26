@@ -20,7 +20,7 @@ pub fn execute(paths: &VitaPaths, version: &str, json: bool) -> Result<ExitCode,
             None => format!("v{} ({}/{})", report.version, report.os, report.arch),
         };
         theme.banner("doctor", &meta);
-        println!();
+        anstream::println!();
 
         for check in &report.checks {
             let badge = match check.status {
@@ -28,13 +28,13 @@ pub fn execute(paths: &VitaPaths, version: &str, json: bool) -> Result<ExitCode,
                 CheckStatus::Warn => theme.warn("! WARN"),
                 CheckStatus::Fail => theme.err("✗ FAIL"),
             };
-            println!(
+            anstream::println!(
                 "  {badge}  {} {}",
                 theme.bold(&check.label),
                 theme.dim(&check.message)
             );
             if let Some(hint) = &check.hint {
-                println!("          {} {}", theme.accent("→"), theme.dim(hint));
+                anstream::println!("          {} {}", theme.accent("→"), theme.dim(hint));
             }
         }
     }

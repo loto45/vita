@@ -33,7 +33,7 @@ pub fn execute_ls(paths: &VitaPaths, json: bool) -> Result<ExitCode, String> {
 
     for (tool, versions) in installed {
         for version in versions {
-            println!("  {:<14} {}", theme.bold(&tool), theme.accent(&version));
+            anstream::println!("  {:<14} {}", theme.bold(&tool), theme.accent(&version));
         }
     }
     Ok(ExitCode::SUCCESS)
@@ -70,13 +70,13 @@ pub fn execute_ls_remote(
     let theme = Theme::stdout();
     for item in &versions {
         if let Some(lts) = &item.lts {
-            println!(
+            anstream::println!(
                 "{} {}",
                 theme.accent(&item.version),
                 theme.ok(&format!("(LTS: {lts})"))
             );
         } else {
-            println!("{}", item.version);
+            anstream::println!("{}", item.version);
         }
     }
     Ok(ExitCode::SUCCESS)
@@ -108,7 +108,7 @@ pub fn execute_current(
             Some(ver) => theme.ok(ver),
             None => theme.warn("missing (run 'vita install')"),
         };
-        println!(
+        anstream::println!(
             "  {} {:<12} {} {:<10} {} {}",
             if item.installed {
                 theme.ok("✓")

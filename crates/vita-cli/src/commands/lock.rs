@@ -69,7 +69,7 @@ pub fn execute_sync(
             theme.ok("installed")
         };
         let label = format!("{}@{}", outcome.tool, outcome.version);
-        println!("  {} {} {}", theme.ok("✓"), theme.accent(&label), status);
+        anstream::println!("  {} {} {}", theme.ok("✓"), theme.accent(&label), status);
     }
     Ok(ExitCode::SUCCESS)
 }

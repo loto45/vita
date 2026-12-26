@@ -47,7 +47,7 @@ pub fn execute(paths: &VitaPaths, json: bool) -> Result<ExitCode, String> {
         ("global_config", summary.global_config.display().to_string()),
     ];
     for (label, value) in rows {
-        println!("  {:<15} {}", theme.dim(label), theme.accent(&value));
+        anstream::println!("  {:<15} {}", theme.dim(label), theme.accent(&value));
     }
     Ok(ExitCode::SUCCESS)
 }

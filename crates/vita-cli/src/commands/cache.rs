@@ -19,17 +19,17 @@ pub fn execute(paths: &VitaPaths, args: &CacheArgs, json: bool) -> Result<ExitCo
                 return Ok(ExitCode::SUCCESS);
             }
             theme.banner("cache", &status.cache_dir.display().to_string());
-            println!(
+            anstream::println!(
                 "  {:<20} {}",
                 theme.dim("Downloads cache"),
                 theme.accent(&format!("{} bytes", status.downloads_bytes))
             );
-            println!(
+            anstream::println!(
                 "  {:<20} {}",
                 theme.dim("Index cache"),
                 theme.accent(&format!("{} bytes", status.index_bytes))
             );
-            println!(
+            anstream::println!(
                 "  {:<20} {} {}",
                 theme.dim("Installed runtimes"),
                 theme.accent(&format!("{} bytes", status.installs_bytes)),

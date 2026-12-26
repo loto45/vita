@@ -58,7 +58,7 @@ pub fn execute_tasks(paths: &VitaPaths, json: bool) -> Result<ExitCode, String> 
             )
         };
         let detail = task.description.as_deref().unwrap_or(&task.command);
-        println!("  {:<16} {}{deps}", theme.accent(&task.name), detail);
+        anstream::println!("  {:<16} {}{deps}", theme.accent(&task.name), detail);
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -105,7 +105,7 @@ pub fn execute_run(paths: &VitaPaths, args: &RunArgs, json: bool) -> Result<Exit
             } else {
                 theme.ok("✓ ok   ")
             };
-            println!(
+            anstream::println!(
                 "  [{badge}] {} {} {}",
                 theme.bold(&entry.name),
                 theme.dim(&format!("({} ms)", entry.duration_ms)),

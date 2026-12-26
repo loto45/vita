@@ -57,7 +57,7 @@ pub fn execute(paths: &VitaPaths, args: &ShimsArgs, json: bool) -> Result<ExitCo
         theme.step_info("No shims installed", "");
     } else {
         for shim in shims {
-            println!("  {} {}", theme.ok("✓"), theme.accent(&shim));
+            anstream::println!("  {} {}", theme.ok("✓"), theme.accent(&shim));
         }
     }
     Ok(ExitCode::SUCCESS)

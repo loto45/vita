@@ -59,7 +59,7 @@ pub fn execute(paths: &VitaPaths, args: &ImplodeArgs, json: bool) -> Result<Exit
     if !report.profile_cleanup_paths.is_empty() {
         theme.step_warn("Remove 'vita activate' lines from:", "");
         for profile in &report.profile_cleanup_paths {
-            println!("    {}", theme.dim(&profile.display().to_string()));
+            anstream::println!("    {}", theme.dim(&profile.display().to_string()));
         }
     }
 
@@ -72,7 +72,7 @@ pub fn execute(paths: &VitaPaths, args: &ImplodeArgs, json: bool) -> Result<Exit
 
 fn confirm_implode() -> Result<bool, String> {
     let theme = Theme::stdout();
-    print!(
+    anstream::print!(
         "{} This will remove Vita binaries, shims, cache, and managed runtimes. Continue? [y/N] ",
         theme.warn("!")
     );

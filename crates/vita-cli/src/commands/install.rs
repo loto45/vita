@@ -58,7 +58,7 @@ pub fn execute_install(
             theme.ok("installed")
         };
         let label = format!("{}@{}", outcome.tool, outcome.version);
-        println!(
+        anstream::println!(
             "  {} {} {} {}",
             theme.ok("✓"),
             theme.accent(&label),
@@ -206,7 +206,7 @@ pub fn execute_upgrade(
         } else {
             theme.dim("up-to-date")
         };
-        println!(
+        anstream::println!(
             "  {} {} {} {} → {} [{}]",
             theme.ok("✓"),
             theme.bold(&item.tool),

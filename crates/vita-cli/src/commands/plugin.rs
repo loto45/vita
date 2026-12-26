@@ -37,7 +37,7 @@ pub fn execute(
                     BackendSource::DeclarativeToml(_) => theme.warn("toml   "),
                     BackendSource::LuaVfox(_) => theme.brand("lua    "),
                 };
-                println!(
+                anstream::println!(
                     "  {:<12} [{}]  {}",
                     theme.bold(&item.name),
                     kind,
@@ -59,7 +59,7 @@ pub fn execute(
                 return Ok(ExitCode::SUCCESS);
             }
             for entry in entries {
-                println!(
+                anstream::println!(
                     "  {:<16} {} {}",
                     theme.accent(&entry.name),
                     entry.desc,
