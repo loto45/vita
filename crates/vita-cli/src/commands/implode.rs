@@ -20,6 +20,7 @@ pub fn execute(paths: &VitaPaths, args: &ImplodeArgs, json: bool) -> Result<Exit
 
     let options = ImplodeOptions {
         remove_config: args.config,
+        clean_profiles: !args.keep_profile,
         dry_run: args.dry_run,
     };
 
@@ -36,11 +37,19 @@ pub fn execute(paths: &VitaPaths, args: &ImplodeArgs, json: bool) -> Result<Exit
         "Removed"
     };
 
-    if report.removed_paths.is_empty() {
+    if report.removed_paths.is_empty() && report.cleaned_profiles.is_empty() {
         println!("Nothing to remove.");
     } else {
         for path in &report.removed_paths {
             println!("  {verb}: {}", path.display());
+        }
+        let profile_verb = if report.dry_run {
+            "Would clean profile"
+        } else {
+            "Cleaned profile"
+        };
+        for profile in &report.cleaned_profiles {
+            println!("  {profile_verb}: {}", profile.display());
         }
     }
 
@@ -49,6 +58,10 @@ pub fn execute(paths: &VitaPaths, args: &ImplodeArgs, json: bool) -> Result<Exit
         for profile in &report.profile_cleanup_paths {
             println!("  {}", profile.display());
         }
+    }
+
+    if report.deferred_self_delete {
+        println!("Scheduled removal of running vita.exe after exit.");
     }
 
     Ok(ExitCode::SUCCESS)

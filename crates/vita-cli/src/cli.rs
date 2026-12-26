@@ -35,7 +35,10 @@ pub enum Commands {
         about = "Update Vita binaries with SHA-256 verification"
     )]
     SelfUpdate(SelfUpdateArgs),
-    #[command(about = "Remove Vita binaries, shims, cache, and managed runtimes")]
+    #[command(
+        alias = "self-uninstall",
+        about = "Remove Vita binaries, shims, cache, shell hook, and managed runtimes"
+    )]
     Implode(ImplodeArgs),
     #[command(about = "Create vita.toml in current directory detecting legacy version files")]
     Init(InitArgs),
@@ -183,11 +186,14 @@ pub struct SelfUpdateArgs {
 }
 
 #[derive(Debug, Args)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct ImplodeArgs {
     #[arg(long, help = "Confirm removal without interactive prompt")]
     pub yes: bool,
     #[arg(long, help = "Also remove VITA_CONFIG_DIR")]
     pub config: bool,
+    #[arg(long, help = "Keep 'vita activate' lines in shell profiles")]
+    pub keep_profile: bool,
     #[arg(long, help = "Show paths that would be removed without deleting them")]
     pub dry_run: bool,
 }

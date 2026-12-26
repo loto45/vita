@@ -52,6 +52,26 @@ vita run build
 vita doctor
 ```
 
+## Uninstall
+
+### Built-in CLI
+
+```sh
+vita self-uninstall --yes --config
+```
+
+### Windows (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/loto45/vita/main/uninstall.ps1 | iex
+```
+
+### Linux / macOS
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/loto45/vita/main/uninstall.sh | sh
+```
+
 ## License
 
 Licensed under the [MIT License](LICENSE). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party dependency licenses and trademark notices.
