@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use serde::Serialize;
 use vita_env::VitaPaths;
 
-use crate::output;
+use crate::output::{self, Theme};
 
 #[derive(Debug, Serialize)]
 struct PathsSummary<'a> {
@@ -34,13 +34,20 @@ pub fn execute(paths: &VitaPaths, json: bool) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
 
-    println!("install_dir:   {}", summary.install_dir.display());
-    println!("config_dir:    {}", summary.config_dir.display());
-    println!("data_dir:      {}", summary.data_dir.display());
-    println!("cache_dir:     {}", summary.cache_dir.display());
-    println!("installs_dir:  {}", summary.installs_dir.display());
-    println!("shims_dir:     {}", summary.shims_dir.display());
-    println!("plugins_dir:   {}", summary.plugins_dir.display());
-    println!("global_config: {}", summary.global_config.display());
+    let theme = Theme::stdout();
+    theme.banner("paths", "");
+    let rows = [
+        ("install_dir", summary.install_dir.display().to_string()),
+        ("config_dir", summary.config_dir.display().to_string()),
+        ("data_dir", summary.data_dir.display().to_string()),
+        ("cache_dir", summary.cache_dir.display().to_string()),
+        ("installs_dir", summary.installs_dir.display().to_string()),
+        ("shims_dir", summary.shims_dir.display().to_string()),
+        ("plugins_dir", summary.plugins_dir.display().to_string()),
+        ("global_config", summary.global_config.display().to_string()),
+    ];
+    for (label, value) in rows {
+        println!("  {:<15} {}", theme.dim(label), theme.accent(&value));
+    }
     Ok(ExitCode::SUCCESS)
 }

@@ -6,7 +6,7 @@ use serde::Serialize;
 use vita_env::{TrustStore, VitaPaths};
 
 use crate::cli::TrustArgs;
-use crate::output;
+use crate::output::{self, Theme};
 
 #[derive(Debug, Serialize)]
 struct TrustActionReport {
@@ -17,6 +17,7 @@ struct TrustActionReport {
 
 pub fn execute(paths: &VitaPaths, args: &TrustArgs, json: bool) -> Result<ExitCode, String> {
     let mut store = TrustStore::load(paths).map_err(|err| err.to_string())?;
+    let theme = Theme::stdout();
 
     if args.list {
         let entries = store.list();
@@ -25,10 +26,10 @@ pub fn execute(paths: &VitaPaths, args: &TrustArgs, json: bool) -> Result<ExitCo
             return Ok(ExitCode::SUCCESS);
         }
         if entries.is_empty() {
-            println!("No trusted directories.");
+            theme.step_info("No trusted directories", "");
         } else {
             for dir in entries {
-                println!("{}", dir.display());
+                theme.step_ok(&dir.display().to_string(), "");
             }
         }
         return Ok(ExitCode::SUCCESS);
@@ -54,9 +55,12 @@ pub fn execute(paths: &VitaPaths, args: &TrustArgs, json: bool) -> Result<ExitCo
             return Ok(ExitCode::SUCCESS);
         }
         if report.changed {
-            println!("Revoked trust for {}", report.path.display());
+            theme.step_ok("Revoked trust", &report.path.display().to_string());
         } else {
-            println!("Directory was not trusted: {}", report.path.display());
+            theme.step_warn(
+                "Directory was not trusted",
+                &report.path.display().to_string(),
+            );
         }
         return Ok(ExitCode::SUCCESS);
     }
@@ -74,6 +78,6 @@ pub fn execute(paths: &VitaPaths, args: &TrustArgs, json: bool) -> Result<ExitCo
         return Ok(ExitCode::SUCCESS);
     }
 
-    println!("Trusted {}", report.path.display());
+    theme.step_ok("Trusted", &report.path.display().to_string());
     Ok(ExitCode::SUCCESS)
 }

@@ -9,7 +9,7 @@ use vita_plugins::PluginRegistry;
 use vita_store::list_installed;
 
 use crate::cli::{CurrentArgs, LsRemoteArgs, WhichArgs};
-use crate::output;
+use crate::output::{self, Theme};
 
 #[derive(Debug, Serialize)]
 struct WhichReport {
@@ -25,14 +25,15 @@ pub fn execute_ls(paths: &VitaPaths, json: bool) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
 
+    let theme = Theme::stdout();
     if installed.is_empty() {
-        println!("No toolchains installed yet.");
+        theme.step_info("No toolchains installed yet", "");
         return Ok(ExitCode::SUCCESS);
     }
 
     for (tool, versions) in installed {
         for version in versions {
-            println!("{tool:<12} {version}");
+            println!("  {:<14} {}", theme.bold(&tool), theme.accent(&version));
         }
     }
     Ok(ExitCode::SUCCESS)
@@ -66,9 +67,14 @@ pub fn execute_ls_remote(
         return Ok(ExitCode::SUCCESS);
     }
 
+    let theme = Theme::stdout();
     for item in &versions {
         if let Some(lts) = &item.lts {
-            println!("{} (LTS: {lts})", item.version);
+            println!(
+                "{} {}",
+                theme.accent(&item.version),
+                theme.ok(&format!("(LTS: {lts})"))
+            );
         } else {
             println!("{}", item.version);
         }
@@ -91,22 +97,29 @@ pub fn execute_current(
         return Ok(ExitCode::SUCCESS);
     }
 
+    let theme = Theme::stdout();
     if statuses.is_empty() {
-        println!("No tools active in {}", cwd.display());
+        theme.step_info("No tools active in", &cwd.display().to_string());
         return Ok(ExitCode::SUCCESS);
     }
 
     for item in &statuses {
-        let state = item
-            .resolved
-            .as_deref()
-            .unwrap_or("missing (run 'vita install')");
+        let active = match &item.resolved {
+            Some(ver) => theme.ok(ver),
+            None => theme.warn("missing (run 'vita install')"),
+        };
         println!(
-            "{:<10} requested={:<10} active={:<28} source={}",
-            item.name,
-            item.requested,
-            state,
-            format_source(&item.source)
+            "  {} {:<12} {} {:<10} {} {}",
+            if item.installed {
+                theme.ok("✓")
+            } else {
+                theme.warn("!")
+            },
+            theme.bold(&item.name),
+            theme.dim("req:"),
+            theme.accent(&item.requested),
+            active,
+            theme.dim(&format!("({})", format_source(&item.source)))
         );
     }
     Ok(ExitCode::SUCCESS)

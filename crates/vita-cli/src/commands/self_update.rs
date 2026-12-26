@@ -4,7 +4,7 @@ use vita_core::{SelfUpdateOptions, run_self_update};
 use vita_env::VitaPaths;
 
 use crate::cli::SelfUpdateArgs;
-use crate::output;
+use crate::output::{self, Theme};
 
 pub fn execute(
     paths: &VitaPaths,
@@ -26,21 +26,33 @@ pub fn execute(
         return Ok(ExitCode::SUCCESS);
     }
 
+    let theme = Theme::stdout();
     if report.updated {
-        println!(
-            "Updated vita from {} to {} (sha256 verified)",
-            report.current_version, report.latest_version
+        theme.banner(
+            "self-update",
+            &format!("v{} → v{}", report.current_version, report.latest_version),
         );
+        theme.step_ok("SHA-256 verified", &report.asset_name);
         for binary in &report.installed_binaries {
-            println!("  installed: {}", binary.display());
+            theme.step_ok("Installed", &binary.display().to_string());
         }
     } else if report.update_available {
-        println!(
-            "Update available: {} -> {} (asset: {})",
-            report.current_version, report.latest_version, report.asset_name
+        theme.step_info(
+            &format!(
+                "Update available: {} → {}",
+                theme.dim(&report.current_version),
+                theme.accent(&report.latest_version)
+            ),
+            &report.asset_name,
         );
     } else {
-        println!("vita {} is already up to date", report.current_version);
+        theme.step_ok(
+            &format!(
+                "vita {} is already up to date",
+                theme.accent(&report.current_version)
+            ),
+            "",
+        );
     }
 
     Ok(ExitCode::SUCCESS)

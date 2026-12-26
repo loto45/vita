@@ -8,7 +8,7 @@ use vita_env::VitaPaths;
 use vita_tasks::{TaskRunOptions, run_task_graph};
 
 use crate::cli::RunArgs;
-use crate::output;
+use crate::output::{self, Theme};
 
 #[derive(Debug, Serialize)]
 struct TaskSummary {
@@ -42,8 +42,9 @@ pub fn execute_tasks(paths: &VitaPaths, json: bool) -> Result<ExitCode, String> 
         return Ok(ExitCode::SUCCESS);
     }
 
+    let theme = Theme::stdout();
     if summaries.is_empty() {
-        println!("No tasks defined in vita.toml.");
+        theme.step_info("No tasks defined in vita.toml", "");
         return Ok(ExitCode::SUCCESS);
     }
 
@@ -51,13 +52,13 @@ pub fn execute_tasks(paths: &VitaPaths, json: bool) -> Result<ExitCode, String> 
         let deps = if task.depends.is_empty() {
             String::new()
         } else {
-            format!(" [depends: {}]", task.depends.join(", "))
+            format!(
+                " {}",
+                theme.dim(&format!("[depends: {}]", task.depends.join(", ")))
+            )
         };
-        if let Some(desc) = &task.description {
-            println!("{:<16} {}{deps}", task.name, desc);
-        } else {
-            println!("{:<16} {}{deps}", task.name, task.command);
-        }
+        let detail = task.description.as_deref().unwrap_or(&task.command);
+        println!("  {:<16} {}{deps}", theme.accent(&task.name), detail);
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -95,17 +96,20 @@ pub fn execute_run(paths: &VitaPaths, args: &RunArgs, json: bool) -> Result<Exit
             return Ok(ExitCode::SUCCESS);
         }
 
+        let theme = Theme::stdout();
         for entry in &report.entries {
-            let tag = if entry.dry_run {
-                "dry-run"
+            let badge = if entry.dry_run {
+                theme.accent("dry-run")
             } else if entry.cached {
-                "cached"
+                theme.dim("cached ")
             } else {
-                "ok"
+                theme.ok("✓ ok   ")
             };
             println!(
-                "[{tag:<7}] {} ({} ms) -> {}",
-                entry.name, entry.duration_ms, entry.command
+                "  [{badge}] {} {} {}",
+                theme.bold(&entry.name),
+                theme.dim(&format!("({} ms)", entry.duration_ms)),
+                theme.dim(&format!("→ {}", entry.command))
             );
         }
         return Ok(ExitCode::SUCCESS);
@@ -142,11 +146,10 @@ fn run_script_file(
     let path_env = build_exec_path(paths, &env_state.bin_dirs).map_err(|err| err.to_string())?;
 
     if args.dry_run {
-        println!(
-            "[dry-run] {} {} {}",
-            runner.program,
-            runner.prefix_args.join(" "),
-            file_path.display()
+        let theme = Theme::stdout();
+        theme.step_info(
+            &format!("{} {}", runner.program, runner.prefix_args.join(" ")),
+            &file_path.display().to_string(),
         );
         return Ok(ExitCode::SUCCESS);
     }

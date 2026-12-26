@@ -6,9 +6,11 @@ use vita_env::VitaPaths;
 use vita_store::{cache_status, clean_cache};
 
 use crate::cli::{CacheAction, CacheArgs};
-use crate::output;
+use crate::output::{self, Theme};
 
 pub fn execute(paths: &VitaPaths, args: &CacheArgs, json: bool) -> Result<ExitCode, String> {
+    let theme = Theme::stdout();
+
     match args.action {
         CacheAction::Status => {
             let status = cache_status(paths);
@@ -16,12 +18,22 @@ pub fn execute(paths: &VitaPaths, args: &CacheArgs, json: bool) -> Result<ExitCo
                 output::print_json(&status)?;
                 return Ok(ExitCode::SUCCESS);
             }
-            println!("Cache directory:    {}", status.cache_dir.display());
-            println!("Downloads cache:    {} bytes", status.downloads_bytes);
-            println!("Index cache:        {} bytes", status.index_bytes);
+            theme.banner("cache", &status.cache_dir.display().to_string());
             println!(
-                "Installed runtimes: {} bytes ({} versions)",
-                status.installs_bytes, status.installed_versions
+                "  {:<20} {}",
+                theme.dim("Downloads cache"),
+                theme.accent(&format!("{} bytes", status.downloads_bytes))
+            );
+            println!(
+                "  {:<20} {}",
+                theme.dim("Index cache"),
+                theme.accent(&format!("{} bytes", status.index_bytes))
+            );
+            println!(
+                "  {:<20} {} {}",
+                theme.dim("Installed runtimes"),
+                theme.accent(&format!("{} bytes", status.installs_bytes)),
+                theme.dim(&format!("({} versions)", status.installed_versions))
             );
             Ok(ExitCode::SUCCESS)
         }
@@ -31,9 +43,9 @@ pub fn execute(paths: &VitaPaths, args: &CacheArgs, json: bool) -> Result<ExitCo
                 output::print_json(&report)?;
                 return Ok(ExitCode::SUCCESS);
             }
-            println!(
-                "Cleaned {} cached file(s), freed {} bytes",
-                report.removed_files, report.removed_bytes
+            theme.step_ok(
+                &format!("Cleaned {} cached file(s)", report.removed_files),
+                &format!("freed {} bytes", report.removed_bytes),
             );
             Ok(ExitCode::SUCCESS)
         }
@@ -52,15 +64,15 @@ pub fn execute(paths: &VitaPaths, args: &CacheArgs, json: bool) -> Result<ExitCo
                 "Removed"
             };
             if report.removed.is_empty() {
-                println!(
-                    "No unused toolchain versions to prune (kept {}).",
-                    report.kept
+                theme.step_ok(
+                    "No unused toolchain versions to prune",
+                    &format!("kept {}", report.kept),
                 );
             } else {
                 for entry in &report.removed {
-                    println!("  {verb}: {}@{}", entry.tool, entry.version);
+                    theme.step_ok(verb, &format!("{}@{}", entry.tool, entry.version));
                 }
-                println!("Kept {} active version(s).", report.kept);
+                theme.step_info("Kept active versions", &report.kept.to_string());
             }
             Ok(ExitCode::SUCCESS)
         }

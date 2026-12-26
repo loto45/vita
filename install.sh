@@ -7,6 +7,20 @@ INSTALL_DIR="${VITA_INSTALL_DIR:-$HOME/.local/bin}"
 ACTIVATE=0
 NO_MODIFY_PATH=0
 
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    C_RESET="$(printf '\033[0m')"
+    C_GREEN="$(printf '\033[1;32m')"
+    C_CYAN="$(printf '\033[36m')"
+    C_DIM="$(printf '\033[2m')"
+    C_RED="$(printf '\033[1;31m')"
+else
+    C_RESET=""
+    C_GREEN=""
+    C_CYAN=""
+    C_DIM=""
+    C_RED=""
+fi
+
 while [ $# -gt 0 ]; do
     case "$1" in
         --activate)
@@ -30,11 +44,28 @@ while [ $# -gt 0 ]; do
             shift 2
             ;;
         *)
-            printf 'error: unknown option: %s\n' "$1" >&2
+            printf '%serror:%s unknown option: %s\n' "$C_RED" "$C_RESET" "$1" >&2
             exit 1
             ;;
     esac
 done
+
+print_banner() {
+    printf '\n'
+    printf '%s __   __ ___ _____  _   %s\n' "$C_GREEN" "$C_RESET"
+    printf '%s \\ \\ / /|_ _|_   _|/_\\  %s\n' "$C_GREEN" "$C_RESET"
+    printf '%s  \\ V /  | |  | | / _ \\ %s\n' "$C_CYAN" "$C_RESET"
+    printf '%s   \\_/  |___| |_|/_/ \\_\\%s\n' "$C_CYAN" "$C_RESET"
+    printf '%s  Fast runtime, environment & task manager%s\n\n' "$C_DIM" "$C_RESET"
+}
+
+step_info() {
+    printf '  %s->%s %s %s%s%s\n' "$C_CYAN" "$C_RESET" "$1" "$C_DIM" "$2" "$C_RESET"
+}
+
+step_ok() {
+    printf '  %s[ok]%s %s %s%s%s\n' "$C_GREEN" "$C_RESET" "$1" "$C_DIM" "$2" "$C_RESET"
+}
 
 need_cmd() {
     command -v "$1" >/dev/null 2>&1
@@ -46,18 +77,18 @@ download_file() {
     label="$3"
     if need_cmd curl; then
         if ! curl -fsSL -H "User-Agent: vita-installer" "$url" -o "$dest"; then
-            printf 'error: failed to download %s from %s\n' "$label" "$url" >&2
+            printf '%serror:%s failed to download %s from %s\n' "$C_RED" "$C_RESET" "$label" "$url" >&2
             printf 'Verify that release %s exists at https://github.com/%s/releases\n' "$tag" "$REPO" >&2
             exit 1
         fi
     elif need_cmd wget; then
         if ! wget -qO "$dest" "$url"; then
-            printf 'error: failed to download %s from %s\n' "$label" "$url" >&2
+            printf '%serror:%s failed to download %s from %s\n' "$C_RED" "$C_RESET" "$label" "$url" >&2
             printf 'Verify that release %s exists at https://github.com/%s/releases\n' "$tag" "$REPO" >&2
             exit 1
         fi
     else
-        printf 'error: curl or wget is required\n' >&2
+        printf '%serror:%s curl or wget is required\n' "$C_RED" "$C_RESET" >&2
         exit 1
     fi
 }
@@ -73,7 +104,7 @@ fetch_latest_release() {
             printf '\n404\n'
         fi
     else
-        printf 'error: curl or wget is required\n' >&2
+        printf '%serror:%s curl or wget is required\n' "$C_RED" "$C_RESET" >&2
         exit 1
     fi
 }
@@ -86,7 +117,7 @@ detect_target() {
         Linux) os_part="unknown-linux-musl" ;;
         Darwin) os_part="apple-darwin" ;;
         *)
-            printf 'error: unsupported OS: %s\n' "$os" >&2
+            printf '%serror:%s unsupported OS: %s\n' "$C_RED" "$C_RESET" "$os" >&2
             exit 1
             ;;
     esac
@@ -95,7 +126,7 @@ detect_target() {
         x86_64 | amd64) arch_part="x86_64" ;;
         aarch64 | arm64) arch_part="aarch64" ;;
         *)
-            printf 'error: unsupported architecture: %s\n' "$arch" >&2
+            printf '%serror:%s unsupported architecture: %s\n' "$C_RED" "$C_RESET" "$arch" >&2
             exit 1
             ;;
     esac
@@ -118,13 +149,13 @@ resolve_version() {
     body="$(printf '%s\n' "$response" | sed '$d')"
 
     if [ "$http_code" = "404" ]; then
-        printf 'error: no published GitHub Release was found for %s yet.\n' "$REPO" >&2
+        printf '%serror:%s no published GitHub Release was found for %s yet.\n' "$C_RED" "$C_RESET" "$REPO" >&2
         printf 'Check https://github.com/%s/releases or build from source with Cargo.\n' "$REPO" >&2
         exit 1
     fi
 
     if [ "$http_code" != "200" ]; then
-        printf 'error: failed to query %s (HTTP %s)\n' "$api_url" "$http_code" >&2
+        printf '%serror:%s failed to query %s (HTTP %s)\n' "$C_RED" "$C_RESET" "$api_url" "$http_code" >&2
         exit 1
     fi
 
@@ -133,7 +164,7 @@ resolve_version() {
         | head -n 1)"
 
     if [ -z "$tag" ]; then
-        printf 'error: unable to resolve latest release tag from %s\n' "$REPO" >&2
+        printf '%serror:%s unable to resolve latest release tag from %s\n' "$C_RED" "$C_RESET" "$REPO" >&2
         exit 1
     fi
 
@@ -147,7 +178,7 @@ compute_sha256() {
     elif need_cmd shasum; then
         shasum -a 256 "$file" | awk '{print $1}'
     else
-        printf 'error: sha256sum or shasum is required for checksum verification\n' >&2
+        printf '%serror:%s sha256sum or shasum is required for checksum verification\n' "$C_RED" "$C_RESET" >&2
         exit 1
     fi
 }
@@ -169,7 +200,9 @@ extract_expected_sha256() {
 }
 
 main() {
+    print_banner
     target="$(detect_target)"
+    step_info "Resolving release" "(${REPO}, ${target})"
     tag="$(resolve_version)"
     asset="vita-${tag}-${target}.tar.gz"
     base_url="https://github.com/${REPO}/releases/download/${tag}"
@@ -180,21 +213,22 @@ main() {
     archive_path="${tmp_dir}/${asset}"
     sums_path="${tmp_dir}/SHA256SUMS.txt"
 
-    printf 'Downloading %s...\n' "$asset"
+    step_info "Downloading" "$asset"
     download_file "${base_url}/${asset}" "$archive_path" "$asset"
     download_file "${base_url}/SHA256SUMS.txt" "$sums_path" "SHA256SUMS.txt"
 
     expected="$(extract_expected_sha256 "$sums_path" "$asset")"
     if [ -z "$expected" ]; then
-        printf 'error: missing checksum entry for %s\n' "$asset" >&2
+        printf '%serror:%s missing checksum entry for %s\n' "$C_RED" "$C_RESET" "$asset" >&2
         exit 1
     fi
 
     actual="$(compute_sha256 "$archive_path" | tr '[:upper:]' '[:lower:]')"
     if [ "$actual" != "$expected" ]; then
-        printf 'error: sha256 mismatch for %s\n' "$asset" >&2
+        printf '%serror:%s sha256 mismatch for %s\n' "$C_RED" "$C_RESET" "$asset" >&2
         exit 1
     fi
+    step_ok "Verified SHA-256 checksum" ""
 
     mkdir -p "$INSTALL_DIR" "${tmp_dir}/unpack"
     tar -xzf "$archive_path" -C "${tmp_dir}/unpack"
@@ -209,16 +243,17 @@ main() {
     done
 
     if [ "$installed_any" -eq 0 ]; then
-        printf 'error: release archive did not contain vita binaries\n' >&2
+        printf '%serror:%s release archive did not contain vita binaries\n' "$C_RED" "$C_RESET" >&2
         exit 1
     fi
 
-    printf 'Installed vita %s into %s\n' "$tag" "$INSTALL_DIR"
+    step_ok "Installed vita ${tag}" "-> ${INSTALL_DIR}"
+    printf '\n'
 
     if [ "$ACTIVATE" -eq 1 ] && [ "$NO_MODIFY_PATH" -eq 0 ]; then
         "${INSTALL_DIR}/vita" setup
     else
-        printf 'Next step: run "%s/vita setup" to configure your shell\n' "$INSTALL_DIR"
+        printf '  %sReady!%s Run: %s%s/vita setup%s\n\n' "$C_GREEN" "$C_RESET" "$C_CYAN" "$INSTALL_DIR" "$C_RESET"
     fi
 }
 

@@ -5,6 +5,27 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+function Write-VitaBanner {
+    Write-Host ""
+    Write-Host " __   __ ___ _____  _   " -ForegroundColor Green
+    Write-Host " \ \ / /|_ _|_   _|/_\  " -ForegroundColor Green
+    Write-Host "  \ V /  | |  | | / _ \ " -ForegroundColor Cyan
+    Write-Host "   \_/  |___| |_|/_/ \_\" -ForegroundColor Cyan
+    Write-Host "  Uninstaller" -ForegroundColor DarkGray
+    Write-Host ""
+}
+
+function Write-Ok {
+    param([string]$Message, [string]$Detail = "")
+    Write-Host "  [ok] " -ForegroundColor Green -NoNewline
+    Write-Host $Message -NoNewline
+    if ($Detail) {
+        Write-Host " $Detail" -ForegroundColor DarkGray
+    } else {
+        Write-Host ""
+    }
+}
+
 function Remove-VitaActivationLines {
     param([string]$ProfilePath)
     if (-not (Test-Path -Path $ProfilePath -PathType Leaf)) {
@@ -35,10 +56,14 @@ function Remove-FromPath {
     }
 }
 
+Write-VitaBanner
+
 $vitaRoot = Split-Path -Parent $InstallDir
 $targets = @(
     (Join-Path $InstallDir "vita.exe"),
+    (Join-Path $InstallDir "vita.exe.old"),
     (Join-Path $InstallDir "vita-shim.exe"),
+    (Join-Path $InstallDir "vita-shim.exe.old"),
     (Join-Path $env:USERPROFILE ".local\share\vita"),
     (Join-Path $env:USERPROFILE ".cache\vita")
 )
@@ -87,13 +112,15 @@ foreach ($profileFile in $profileCandidates) {
 }
 
 if ($removed.Count -eq 0 -and $cleanedProfiles.Count -eq 0) {
-    Write-Host "Vita was not installed."
+    Write-Host "  Vita was not installed." -ForegroundColor Yellow
 } else {
     foreach ($entry in $removed) {
-        Write-Host "  Removed: $entry"
+        Write-Ok "Removed" $entry
     }
     foreach ($profileFile in $cleanedProfiles) {
-        Write-Host "  Cleaned profile: $profileFile"
+        Write-Ok "Cleaned profile" $profileFile
     }
-    Write-Host "Vita has been uninstalled."
+    Write-Host ""
+    Write-Host "  Vita has been uninstalled." -ForegroundColor Green
+    Write-Host ""
 }

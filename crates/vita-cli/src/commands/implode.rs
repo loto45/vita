@@ -5,7 +5,7 @@ use vita_core::{ImplodeOptions, run_implode};
 use vita_env::VitaPaths;
 
 use crate::cli::ImplodeArgs;
-use crate::output;
+use crate::output::{self, Theme};
 
 pub fn execute(paths: &VitaPaths, args: &ImplodeArgs, json: bool) -> Result<ExitCode, String> {
     if !args.dry_run && !args.yes {
@@ -31,6 +31,9 @@ pub fn execute(paths: &VitaPaths, args: &ImplodeArgs, json: bool) -> Result<Exit
         return Ok(ExitCode::SUCCESS);
     }
 
+    let theme = Theme::stdout();
+    theme.banner("uninstall", if report.dry_run { "dry-run" } else { "" });
+
     let verb = if report.dry_run {
         "Would remove"
     } else {
@@ -38,10 +41,10 @@ pub fn execute(paths: &VitaPaths, args: &ImplodeArgs, json: bool) -> Result<Exit
     };
 
     if report.removed_paths.is_empty() && report.cleaned_profiles.is_empty() {
-        println!("Nothing to remove.");
+        theme.step_info("Nothing to remove", "");
     } else {
         for path in &report.removed_paths {
-            println!("  {verb}: {}", path.display());
+            theme.step_ok(verb, &path.display().to_string());
         }
         let profile_verb = if report.dry_run {
             "Would clean profile"
@@ -49,26 +52,30 @@ pub fn execute(paths: &VitaPaths, args: &ImplodeArgs, json: bool) -> Result<Exit
             "Cleaned profile"
         };
         for profile in &report.cleaned_profiles {
-            println!("  {profile_verb}: {}", profile.display());
+            theme.step_ok(profile_verb, &profile.display().to_string());
         }
     }
 
     if !report.profile_cleanup_paths.is_empty() {
-        println!("Remove 'vita activate' lines from:");
+        theme.step_warn("Remove 'vita activate' lines from:", "");
         for profile in &report.profile_cleanup_paths {
-            println!("  {}", profile.display());
+            println!("    {}", theme.dim(&profile.display().to_string()));
         }
     }
 
     if report.deferred_self_delete {
-        println!("Scheduled removal of running vita.exe after exit.");
+        theme.step_info("Scheduled removal of running vita.exe after exit", "");
     }
 
     Ok(ExitCode::SUCCESS)
 }
 
 fn confirm_implode() -> Result<bool, String> {
-    print!("This will remove Vita binaries, shims, cache, and managed runtimes. Continue? [y/N] ");
+    let theme = Theme::stdout();
+    print!(
+        "{} This will remove Vita binaries, shims, cache, and managed runtimes. Continue? [y/N] ",
+        theme.warn("!")
+    );
     io::stdout()
         .flush()
         .map_err(|err| format!("failed to flush stdout: {err}"))?;

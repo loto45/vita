@@ -6,7 +6,7 @@ use vita_core::rebuild_shims;
 use vita_env::VitaPaths;
 
 use crate::cli::ShimsArgs;
-use crate::output;
+use crate::output::{self, Theme};
 
 #[derive(Debug, Serialize)]
 struct ShimsListing {
@@ -15,18 +15,23 @@ struct ShimsListing {
 }
 
 pub fn execute(paths: &VitaPaths, args: &ShimsArgs, json: bool) -> Result<ExitCode, String> {
+    let theme = Theme::stdout();
+
     if args.rebuild {
         let report = rebuild_shims(paths).map_err(|err| err.to_string())?;
         if json {
             output::print_json(&report)?;
             return Ok(ExitCode::SUCCESS);
         }
-        println!("Shims directory: {}", report.shims_dir.display());
-        println!(
-            "Rebuilt shims (created: {}, removed: {}, total: {})",
-            report.created.len(),
-            report.removed.len(),
-            report.total
+        theme.banner("shims", &report.shims_dir.display().to_string());
+        theme.step_ok(
+            "Rebuilt shims",
+            &format!(
+                "created: {}, removed: {}, total: {}",
+                report.created.len(),
+                report.removed.len(),
+                report.total
+            ),
         );
         return Ok(ExitCode::SUCCESS);
     }
@@ -47,12 +52,12 @@ pub fn execute(paths: &VitaPaths, args: &ShimsArgs, json: bool) -> Result<ExitCo
         return Ok(ExitCode::SUCCESS);
     }
 
-    println!("Shims directory: {}", shims_dir.display());
+    theme.banner("shims", &shims_dir.display().to_string());
     if shims.is_empty() {
-        println!("No shims installed.");
+        theme.step_info("No shims installed", "");
     } else {
         for shim in shims {
-            println!("  {shim}");
+            println!("  {} {}", theme.ok("✓"), theme.accent(&shim));
         }
     }
     Ok(ExitCode::SUCCESS)

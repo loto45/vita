@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use vita_core::init_project;
 
 use crate::cli::InitArgs;
-use crate::output;
+use crate::output::{self, Theme};
 
 pub fn execute(args: &InitArgs, json: bool) -> Result<ExitCode, String> {
     let cwd =
@@ -16,12 +16,19 @@ pub fn execute(args: &InitArgs, json: bool) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
 
-    println!("Created {}", report.config_path.display());
+    let theme = Theme::stdout();
+    theme.banner("init", &report.config_path.display().to_string());
     if report.detected_tools.is_empty() {
-        println!("  No legacy version files detected; add tools with 'vita use <tool>@<version>'");
+        theme.step_info(
+            "No legacy version files detected",
+            "add tools with 'vita use <tool>@<version>'",
+        );
     } else {
         for (name, version) in &report.detected_tools {
-            println!("  detected {name} = {version}");
+            theme.step_ok(
+                &format!("Detected {}", theme.accent(&format!("{name}@{version}"))),
+                "",
+            );
         }
     }
 

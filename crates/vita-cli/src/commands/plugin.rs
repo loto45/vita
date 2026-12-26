@@ -6,7 +6,7 @@ use vita_env::VitaPaths;
 use vita_plugins::{BackendSource, PluginRegistry, search_community_plugins};
 
 use crate::cli::{PluginAction, PluginArgs};
-use crate::output;
+use crate::output::{self, Theme};
 
 #[derive(Debug, Serialize)]
 struct PluginPathReport {
@@ -21,6 +21,7 @@ pub fn execute(
     json: bool,
 ) -> Result<ExitCode, String> {
     let mut registry = PluginRegistry::load(&paths.plugins_dir()).map_err(|err| err.to_string())?;
+    let theme = Theme::stdout();
 
     match &args.action {
         PluginAction::Ls => {
@@ -31,12 +32,17 @@ pub fn execute(
             }
             for item in list {
                 let kind = match item.source {
-                    BackendSource::Native => "native".to_string(),
-                    BackendSource::BuiltinCatalog => "catalog".to_string(),
-                    BackendSource::DeclarativeToml(path) => format!("toml ({})", path.display()),
-                    BackendSource::LuaVfox(path) => format!("lua ({})", path.display()),
+                    BackendSource::Native => theme.ok("native "),
+                    BackendSource::BuiltinCatalog => theme.accent("catalog"),
+                    BackendSource::DeclarativeToml(_) => theme.warn("toml   "),
+                    BackendSource::LuaVfox(_) => theme.brand("lua    "),
                 };
-                println!("{:<12} {:<32} {}", item.name, kind, item.description);
+                println!(
+                    "  {:<12} [{}]  {}",
+                    theme.bold(&item.name),
+                    kind,
+                    theme.dim(&item.description)
+                );
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -49,11 +55,16 @@ pub fn execute(
                 return Ok(ExitCode::SUCCESS);
             }
             if entries.is_empty() {
-                println!("No community plugins matched.");
+                theme.step_warn("No community plugins matched", "");
                 return Ok(ExitCode::SUCCESS);
             }
             for entry in entries {
-                println!("{:<18} {} ({})", entry.name, entry.desc, entry.homepage);
+                println!(
+                    "  {:<16} {} {}",
+                    theme.accent(&entry.name),
+                    entry.desc,
+                    theme.dim(&format!("({})", entry.homepage))
+                );
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -66,7 +77,10 @@ pub fn execute(
                 output::print_json(&info)?;
                 return Ok(ExitCode::SUCCESS);
             }
-            println!("Added plugin '{}' ({})", info.name, info.description);
+            theme.step_ok(
+                &format!("Added plugin {}", theme.accent(&info.name)),
+                &info.description,
+            );
             Ok(ExitCode::SUCCESS)
         }
         PluginAction::Remove { name } => {
@@ -79,10 +93,9 @@ pub fn execute(
                 output::print_json(&report)?;
                 return Ok(ExitCode::SUCCESS);
             }
-            println!(
-                "Removed plugin '{}' ({})",
-                report.name,
-                report.path.display()
+            theme.step_ok(
+                &format!("Removed plugin {}", theme.accent(&report.name)),
+                &report.path.display().to_string(),
             );
             Ok(ExitCode::SUCCESS)
         }
@@ -98,7 +111,10 @@ pub fn execute(
                 output::print_json(&report)?;
                 return Ok(ExitCode::SUCCESS);
             }
-            println!("Created plugin manifest: {}", report.path.display());
+            theme.step_ok(
+                "Created plugin manifest",
+                &report.path.display().to_string(),
+            );
             Ok(ExitCode::SUCCESS)
         }
     }

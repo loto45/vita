@@ -13,6 +13,38 @@ try {
 } catch {
 }
 
+function Write-VitaBanner {
+    Write-Host ""
+    Write-Host " __   __ ___ _____  _   " -ForegroundColor Green
+    Write-Host " \ \ / /|_ _|_   _|/_\  " -ForegroundColor Green
+    Write-Host "  \ V /  | |  | | / _ \ " -ForegroundColor Cyan
+    Write-Host "   \_/  |___| |_|/_/ \_\" -ForegroundColor Cyan
+    Write-Host "  Fast runtime, environment & task manager" -ForegroundColor DarkGray
+    Write-Host ""
+}
+
+function Write-Step {
+    param([string]$Message, [string]$Detail = "")
+    Write-Host "  -> " -ForegroundColor Cyan -NoNewline
+    Write-Host $Message -NoNewline
+    if ($Detail) {
+        Write-Host " $Detail" -ForegroundColor DarkGray
+    } else {
+        Write-Host ""
+    }
+}
+
+function Write-Ok {
+    param([string]$Message, [string]$Detail = "")
+    Write-Host "  [ok] " -ForegroundColor Green -NoNewline
+    Write-Host $Message -NoNewline
+    if ($Detail) {
+        Write-Host " $Detail" -ForegroundColor DarkGray
+    } else {
+        Write-Host ""
+    }
+}
+
 function Resolve-Target {
     $arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
     switch ($arch) {
@@ -86,7 +118,10 @@ function Get-ExpectedHash {
     return $null
 }
 
+Write-VitaBanner
+
 $target = Resolve-Target
+Write-Step "Resolving release" "($Repo, $target)"
 $tag = Resolve-Tag -RequestedVersion $Version -Repository $Repo
 $asset = "vita-$tag-$target.zip"
 $baseUrl = "https://github.com/$Repo/releases/download/$tag"
@@ -99,7 +134,7 @@ try {
     $sumsPath = Join-Path $tempDir "SHA256SUMS.txt"
     $unpackDir = Join-Path $tempDir "unpack"
 
-    Write-Host "Downloading $asset..."
+    Write-Step "Downloading" $asset
     Download-ReleaseFile -Uri "$baseUrl/$asset" -OutFile $archivePath -Label $asset
     Download-ReleaseFile -Uri "$baseUrl/SHA256SUMS.txt" -OutFile $sumsPath -Label "SHA256SUMS.txt"
 
@@ -112,6 +147,7 @@ try {
     if ($actual -ne $expected) {
         throw "SHA-256 mismatch for $asset"
     }
+    Write-Ok "Verified SHA-256 checksum"
 
     Expand-Archive -Path $archivePath -DestinationPath $unpackDir -Force
     New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
@@ -128,6 +164,7 @@ try {
     if ($installed -eq 0) {
         throw "Release archive did not contain vita binaries"
     }
+    Write-Ok "Installed vita $tag" "-> $InstallDir"
 
     if (-not $NoModifyPath) {
         $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
@@ -147,14 +184,16 @@ try {
         if (-not ($sessionEntries -contains $InstallDir)) {
             $env:Path = "$InstallDir;$env:Path"
         }
+        Write-Ok "PATH configured" "(user & current session)"
     }
 
-    Write-Host "Installed vita $tag into $InstallDir"
-
+    Write-Host ""
     if ($Activate) {
         & (Join-Path $InstallDir "vita.exe") setup --shell pwsh
     } else {
-        Write-Host "Next step: run 'vita setup --shell pwsh' to configure your PowerShell profile"
+        Write-Host "  Ready! Run: " -ForegroundColor Green -NoNewline
+        Write-Host "vita setup --shell pwsh" -ForegroundColor Cyan
+        Write-Host ""
     }
 } finally {
     Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue

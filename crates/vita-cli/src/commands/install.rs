@@ -11,7 +11,7 @@ use vita_plugins::PluginRegistry;
 use vita_store::{InstallOutcome, uninstall_version};
 
 use crate::cli::{InstallArgs, UninstallArgs, UpgradeArgs, UseArgs};
-use crate::output;
+use crate::output::{self, Theme};
 
 #[derive(Debug, Serialize)]
 struct UseReport {
@@ -48,20 +48,22 @@ pub fn execute_install(
         return Ok(ExitCode::SUCCESS);
     }
 
+    let theme = Theme::stdout();
     for outcome in &outcomes {
         let status = if outcome.already_installed {
-            "already installed"
+            theme.dim("already installed")
         } else if outcome.from_cache {
-            "installed (cached)"
+            theme.ok("installed (cached)")
         } else {
-            "installed"
+            theme.ok("installed")
         };
+        let label = format!("{}@{}", outcome.tool, outcome.version);
         println!(
-            "{}@{} {} -> {}",
-            outcome.tool,
-            outcome.version,
+            "  {} {} {} {}",
+            theme.ok("✓"),
+            theme.accent(&label),
             status,
-            outcome.install_dir.display()
+            theme.dim(&format!("→ {}", outcome.install_dir.display()))
         );
     }
 
@@ -95,11 +97,11 @@ pub fn execute_uninstall(
         return Ok(ExitCode::SUCCESS);
     }
 
-    println!(
-        "Uninstalled {}@{} ({})",
-        report.tool,
-        report.version,
-        report.removed_path.display()
+    let theme = Theme::stdout();
+    let label = format!("{}@{}", report.tool, report.version);
+    theme.step_ok(
+        &format!("Uninstalled {}", theme.accent(&label)),
+        &report.removed_path.display().to_string(),
     );
     Ok(ExitCode::SUCCESS)
 }
@@ -154,14 +156,17 @@ pub fn execute_use(
         return Ok(ExitCode::SUCCESS);
     }
 
-    println!(
-        "Pinned {}@{} in {}",
-        report.tool,
-        report.version,
-        report.config_path.display()
+    let theme = Theme::stdout();
+    let label = format!("{}@{}", report.tool, report.version);
+    theme.step_ok(
+        &format!("Pinned {}", theme.accent(&label)),
+        &format!("in {}", report.config_path.display()),
     );
     if let Some(outcome) = &report.installed {
-        println!("  active binary root: {}", outcome.install_dir.display());
+        theme.step_info(
+            "Active binary root",
+            &outcome.install_dir.display().to_string(),
+        );
     }
 
     Ok(ExitCode::SUCCESS)
@@ -193,16 +198,22 @@ pub fn execute_upgrade(
         return Ok(ExitCode::SUCCESS);
     }
 
+    let theme = Theme::stdout();
     for item in &items {
         let prev = item.previous.as_deref().unwrap_or("none");
-        let label = if item.upgraded {
-            "upgraded"
+        let badge = if item.upgraded {
+            theme.ok("upgraded")
         } else {
-            "up-to-date"
+            theme.dim("up-to-date")
         };
         println!(
-            "{} ({}): {} -> {} [{label}]",
-            item.tool, item.requested, prev, item.resolved
+            "  {} {} {} {} → {} [{}]",
+            theme.ok("✓"),
+            theme.bold(&item.tool),
+            theme.dim(&format!("({})", item.requested)),
+            theme.dim(prev),
+            theme.accent(&item.resolved),
+            badge
         );
     }
 

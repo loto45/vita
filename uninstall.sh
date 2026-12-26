@@ -4,6 +4,22 @@ set -eu
 INSTALL_DIR="${VITA_INSTALL_DIR:-$HOME/.local/bin}"
 KEEP_CONFIG=0
 
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    C_RESET="$(printf '\033[0m')"
+    C_GREEN="$(printf '\033[1;32m')"
+    C_CYAN="$(printf '\033[36m')"
+    C_DIM="$(printf '\033[2m')"
+    C_YELLOW="$(printf '\033[1;33m')"
+    C_RED="$(printf '\033[1;31m')"
+else
+    C_RESET=""
+    C_GREEN=""
+    C_CYAN=""
+    C_DIM=""
+    C_YELLOW=""
+    C_RED=""
+fi
+
 while [ $# -gt 0 ]; do
     case "$1" in
         --keep-config)
@@ -15,11 +31,18 @@ while [ $# -gt 0 ]; do
             shift 2
             ;;
         *)
-            printf 'error: unknown option: %s\n' "$1" >&2
+            printf '%serror:%s unknown option: %s\n' "$C_RED" "$C_RESET" "$1" >&2
             exit 1
             ;;
     esac
 done
+
+printf '\n'
+printf '%s __   __ ___ _____  _   %s\n' "$C_GREEN" "$C_RESET"
+printf '%s \\ \\ / /|_ _|_   _|/_\\  %s\n' "$C_GREEN" "$C_RESET"
+printf '%s  \\ V /  | |  | | / _ \\ %s\n' "$C_CYAN" "$C_RESET"
+printf '%s   \\_/  |___| |_|/_/ \\_\\%s\n' "$C_CYAN" "$C_RESET"
+printf '%s  Uninstaller%s\n\n' "$C_DIM" "$C_RESET"
 
 DATA_DIR="${VITA_DATA_DIR:-${VITA_HOME:+$VITA_HOME/data}}"
 if [ -z "$DATA_DIR" ]; then
@@ -42,7 +65,7 @@ remove_target() {
     target="$1"
     if [ -e "$target" ] || [ -L "$target" ]; then
         rm -rf "$target"
-        printf '  Removed: %s\n' "$target"
+        printf '  %s[ok]%s Removed %s%s%s\n' "$C_GREEN" "$C_RESET" "$C_DIM" "$target" "$C_RESET"
         removed_any=1
     fi
 }
@@ -56,7 +79,7 @@ clean_profile() {
         tmp_file="${profile}.vita-tmp.$$"
         grep -v 'vita activate' "$profile" > "$tmp_file" || true
         mv "$tmp_file" "$profile"
-        printf '  Cleaned profile: %s\n' "$profile"
+        printf '  %s[ok]%s Cleaned profile %s%s%s\n' "$C_GREEN" "$C_RESET" "$C_DIM" "$profile" "$C_RESET"
         removed_any=1
     fi
 }
@@ -75,8 +98,9 @@ clean_profile "${HOME}/.zshrc"
 clean_profile "${HOME}/.config/fish/config.fish"
 clean_profile "${HOME}/.config/powershell/Microsoft.PowerShell_profile.ps1"
 
+printf '\n'
 if [ "$removed_any" -eq 0 ]; then
-    printf 'Vita was not installed.\n'
+    printf '  %sVita was not installed.%s\n\n' "$C_YELLOW" "$C_RESET"
 else
-    printf 'Vita has been uninstalled.\n'
+    printf '  %sVita has been uninstalled.%s\n\n' "$C_GREEN" "$C_RESET"
 fi

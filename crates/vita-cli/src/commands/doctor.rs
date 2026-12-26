@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use vita_core::{CheckStatus, run_doctor};
 use vita_env::VitaPaths;
 
-use crate::output;
+use crate::output::{self, Theme};
 
 pub fn execute(paths: &VitaPaths, version: &str, json: bool) -> Result<ExitCode, String> {
     let report = run_doctor(paths, version);
@@ -11,21 +11,30 @@ pub fn execute(paths: &VitaPaths, version: &str, json: bool) -> Result<ExitCode,
     if json {
         output::print_json(&report)?;
     } else {
-        println!("vita {} ({}/{})", report.version, report.os, report.arch);
-        if let Some(target) = &report.target {
-            println!("target: {target}");
-        }
+        let theme = Theme::stdout();
+        let meta = match &report.target {
+            Some(target) => format!(
+                "v{} ({}/{}, {target})",
+                report.version, report.os, report.arch
+            ),
+            None => format!("v{} ({}/{})", report.version, report.os, report.arch),
+        };
+        theme.banner("doctor", &meta);
         println!();
 
         for check in &report.checks {
             let badge = match check.status {
-                CheckStatus::Ok => "OK",
-                CheckStatus::Warn => "WARN",
-                CheckStatus::Fail => "FAIL",
+                CheckStatus::Ok => theme.ok("✓ OK  "),
+                CheckStatus::Warn => theme.warn("! WARN"),
+                CheckStatus::Fail => theme.err("✗ FAIL"),
             };
-            println!("[{badge:<4}] {}: {}", check.label, check.message);
+            println!(
+                "  {badge}  {} {}",
+                theme.bold(&check.label),
+                theme.dim(&check.message)
+            );
             if let Some(hint) = &check.hint {
-                println!("       hint: {hint}");
+                println!("          {} {}", theme.accent("→"), theme.dim(hint));
             }
         }
     }

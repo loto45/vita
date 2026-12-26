@@ -6,7 +6,7 @@ use vita_env::VitaPaths;
 use vita_plugins::PluginRegistry;
 
 use crate::cli::{LockArgs, SyncArgs};
-use crate::output;
+use crate::output::{self, Theme};
 
 pub fn execute_lock(
     paths: &VitaPaths,
@@ -27,11 +27,16 @@ pub fn execute_lock(
         return Ok(ExitCode::SUCCESS);
     }
 
-    println!(
-        "Wrote {} ({} tools, {} platform artifacts)",
-        report.lockfile_path.display(),
-        report.tools_locked,
-        report.artifacts_locked
+    let theme = Theme::stdout();
+    theme.step_ok(
+        &format!(
+            "Locked {}",
+            theme.accent(&report.lockfile_path.display().to_string())
+        ),
+        &format!(
+            "({} tools, {} platform artifacts)",
+            report.tools_locked, report.artifacts_locked
+        ),
     );
     Ok(ExitCode::SUCCESS)
 }
@@ -55,14 +60,16 @@ pub fn execute_sync(
         return Ok(ExitCode::SUCCESS);
     }
 
-    println!("Synchronized {} toolchain(s)", outcomes.len());
+    let theme = Theme::stdout();
+    theme.banner("sync", &format!("{} toolchain(s)", outcomes.len()));
     for outcome in &outcomes {
         let status = if outcome.already_installed {
-            "up-to-date"
+            theme.dim("up-to-date")
         } else {
-            "installed"
+            theme.ok("installed")
         };
-        println!("  {}@{} ({status})", outcome.tool, outcome.version);
+        let label = format!("{}@{}", outcome.tool, outcome.version);
+        println!("  {} {} {}", theme.ok("✓"), theme.accent(&label), status);
     }
     Ok(ExitCode::SUCCESS)
 }
