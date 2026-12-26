@@ -22,14 +22,6 @@ jobs:
             os: ubuntu-24.04-arm
             archive: tar.gz
             cc_env: CC_aarch64_unknown_linux_musl=musl-gcc
-          - target: x86_64-apple-darwin
-            os: macos-15
-            archive: tar.gz
-            cc_env: ""
-          - target: aarch64-apple-darwin
-            os: macos-15
-            archive: tar.gz
-            cc_env: ""
           - target: x86_64-pc-windows-msvc
             os: windows-latest
             archive: zip
@@ -99,4 +91,48 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          files: artifacts/*
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Build and package macOS targets
+        shell: bash
+        run: |
+          mkdir -p dist
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked --target "$target" --bins
+            rm -rf staging
+            mkdir -p staging
+            cp "target/$target/release/vita" staging/vita
+            cp "target/$target/release/vita-shim" staging/vita-shim
+            tar -czf "dist/vita-${{ github.ref_name }}-${target}.tar.gz" -C staging vita vita-shim
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos
+          path: dist/*
+
+  publish-macos:
+    needs: [publish, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Regenerate combined SHA256SUMS
+        working-directory: artifacts
+        run: sha256sum vita-* > SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
           files: artifacts/*
