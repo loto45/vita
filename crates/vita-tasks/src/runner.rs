@@ -176,11 +176,18 @@ fn execute_shell_command(
     path_env: Option<&std::ffi::OsStr>,
     capture_output: bool,
 ) -> Result<(), TaskError> {
-    let mut cmd = if cfg!(windows) {
+    #[cfg(windows)]
+    let mut cmd = {
+        use std::os::windows::process::CommandExt;
         let mut command = Command::new("cmd");
-        command.args(["/C", command_line]);
         command
-    } else {
+            .args(["/D", "/S", "/C"])
+            .raw_arg(format!("\"{command_line}\""));
+        command
+    };
+
+    #[cfg(not(windows))]
+    let mut cmd = {
         let mut command = Command::new("sh");
         command.args(["-c", command_line]);
         command
