@@ -133,11 +133,7 @@ impl ToolBackend for PythonBackend {
 }
 
 fn fetch_releases(client: &Client) -> Result<Vec<GhRelease>, PluginError> {
-    Ok(client
-        .get(PYTHON_RELEASES_URL)
-        .send()?
-        .error_for_status()?
-        .json()?)
+    Ok(crate::github::github_get(client, PYTHON_RELEASES_URL)?.json()?)
 }
 
 fn extract_cpython_version(asset_name: &str) -> Option<String> {

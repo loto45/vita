@@ -5,6 +5,7 @@ pub mod community;
 pub mod declarative;
 pub mod deno;
 pub mod error;
+pub mod github;
 pub mod golang;
 pub mod java;
 pub mod lua_plugin;
@@ -31,6 +32,7 @@ pub use declarative::{
 };
 pub use deno::DenoBackend;
 pub use error::PluginError;
+pub use github::{github_get, github_token, is_github_api_url};
 pub use golang::GoBackend;
 pub use java::JavaBackend;
 pub use lua_plugin::LuaPlugin;

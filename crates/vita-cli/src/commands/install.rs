@@ -4,14 +4,15 @@ use std::process::ExitCode;
 use serde::Serialize;
 use vita_config::{CONFIG_FILE_NAME, ToolSpec, upsert_tool_in_file};
 use vita_core::{
-    build_http_client, install_tool_specs, locate_shim_binary, rebuild_shims, upgrade_project_tools,
+    build_http_client, install_tool_specs_with_progress, locate_shim_binary, rebuild_shims,
+    upgrade_project_tools_with_progress,
 };
 use vita_env::VitaPaths;
 use vita_plugins::PluginRegistry;
-use vita_store::{InstallOutcome, uninstall_version};
+use vita_store::{InstallOutcome, ProgressCallback, uninstall_version};
 
 use crate::cli::{InstallArgs, UninstallArgs, UpgradeArgs, UseArgs};
-use crate::output::{self, Theme};
+use crate::output::{self, ProgressRenderer, Theme};
 
 #[derive(Debug, Serialize)]
 struct UseReport {
@@ -40,8 +41,20 @@ pub fn execute_install(
     let mut registry = PluginRegistry::load(&paths.plugins_dir()).map_err(|err| err.to_string())?;
     let client = build_http_client(version).map_err(|err| err.to_string())?;
 
-    let outcomes = install_tool_specs(paths, &mut registry, &client, &cwd, &specs, args.offline)
-        .map_err(|err| err.to_string())?;
+    let renderer = ProgressRenderer::new(json);
+    let callback = |event: &vita_store::ProgressEvent| renderer.handle(event);
+    let progress: Option<&ProgressCallback<'_>> = renderer.is_enabled().then_some(&callback as _);
+    let result = install_tool_specs_with_progress(
+        paths,
+        &mut registry,
+        &client,
+        &cwd,
+        &specs,
+        args.offline,
+        progress,
+    );
+    renderer.finish();
+    let outcomes = result.map_err(|err| err.to_string())?;
 
     if json {
         output::print_json(&outcomes)?;
@@ -130,16 +143,21 @@ pub fn execute_use(
         let mut registry =
             PluginRegistry::load(&paths.plugins_dir()).map_err(|err| err.to_string())?;
         let client = build_http_client(version).map_err(|err| err.to_string())?;
-        let outcomes = install_tool_specs(
+        let renderer = ProgressRenderer::new(json);
+        let callback = |event: &vita_store::ProgressEvent| renderer.handle(event);
+        let progress: Option<&ProgressCallback<'_>> =
+            renderer.is_enabled().then_some(&callback as _);
+        let result = install_tool_specs_with_progress(
             paths,
             &mut registry,
             &client,
             &cwd,
             std::slice::from_ref(&spec),
             args.offline,
-        )
-        .map_err(|err| err.to_string())?;
-        outcomes.into_iter().next()
+            progress,
+        );
+        renderer.finish();
+        result.map_err(|err| err.to_string())?.into_iter().next()
     };
 
     upsert_tool_in_file(&config_path, &spec.name, &spec.version).map_err(|err| err.to_string())?;
@@ -183,15 +201,20 @@ pub fn execute_upgrade(
     let mut registry = PluginRegistry::load(&paths.plugins_dir()).map_err(|err| err.to_string())?;
     let client = build_http_client(version).map_err(|err| err.to_string())?;
 
-    let items = upgrade_project_tools(
+    let renderer = ProgressRenderer::new(json);
+    let callback = |event: &vita_store::ProgressEvent| renderer.handle(event);
+    let progress: Option<&ProgressCallback<'_>> = renderer.is_enabled().then_some(&callback as _);
+    let result = upgrade_project_tools_with_progress(
         paths,
         &mut registry,
         &client,
         &cwd,
         &args.tools,
         args.offline,
-    )
-    .map_err(|err| err.to_string())?;
+        progress,
+    );
+    renderer.finish();
+    let items = result.map_err(|err| err.to_string())?;
 
     if json {
         output::print_json(&items)?;

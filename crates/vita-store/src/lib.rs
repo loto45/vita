@@ -11,7 +11,9 @@ pub use cache::{
 };
 pub use error::StoreError;
 pub use installer::{
-    InstallOutcome, InstallPlanItem, install_parallel, install_single, is_version_installed,
-    list_installed, tool_bin_dirs_for, uninstall_version, version_install_dir,
+    InstallOutcome, InstallPlanItem, ProgressCallback, ProgressEvent, ProgressPhase,
+    install_parallel, install_parallel_with_progress, install_single, install_single_with_progress,
+    is_version_installed, list_installed, tool_bin_dirs_for, uninstall_version,
+    version_install_dir,
 };
 pub use lockfile::{LOCKFILE_NAME, LOCKFILE_VERSION, LockedArtifact, LockedTool, VitaLockfile};

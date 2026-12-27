@@ -29,11 +29,8 @@ impl ToolBackend for DenoBackend {
     }
 
     fn list_remote_versions(&self, client: &Client) -> Result<Vec<RemoteVersion>, PluginError> {
-        let releases: Vec<GhRelease> = client
-            .get(DENO_RELEASES_URL)
-            .send()?
-            .error_for_status()?
-            .json()?;
+        let releases: Vec<GhRelease> =
+            crate::github::github_get(client, DENO_RELEASES_URL)?.json()?;
 
         let mut versions: Vec<RemoteVersion> = releases
             .into_iter()

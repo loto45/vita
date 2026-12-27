@@ -7,8 +7,8 @@ use vita_config::{ResolvedConfig, ToolSpec};
 use vita_env::{TrustStore, VitaPaths, load_dotenv_files};
 use vita_plugins::{Platform, PluginError, PluginRegistry, select_matching_version};
 use vita_store::{
-    InstallPlanItem, LOCKFILE_NAME, install_parallel, list_installed, uninstall_version,
-    write_cached_versions,
+    InstallPlanItem, LOCKFILE_NAME, ProgressCallback, install_parallel_with_progress,
+    list_installed, uninstall_version, write_cached_versions,
 };
 
 use crate::error::CoreError;
@@ -162,6 +162,18 @@ pub fn upgrade_project_tools(
     filter_tools: &[String],
     offline: bool,
 ) -> Result<Vec<UpgradeItem>, CoreError> {
+    upgrade_project_tools_with_progress(paths, registry, client, cwd, filter_tools, offline, None)
+}
+
+pub fn upgrade_project_tools_with_progress(
+    paths: &VitaPaths,
+    registry: &mut PluginRegistry,
+    client: &Client,
+    cwd: &Path,
+    filter_tools: &[String],
+    offline: bool,
+    progress: Option<&ProgressCallback<'_>>,
+) -> Result<Vec<UpgradeItem>, CoreError> {
     let resolved_cfg = resolve_project_config(paths, cwd, None, None, Vec::new())?;
     if resolved_cfg.tools.is_empty() {
         return Err(CoreError::NoToolsConfigured);
@@ -211,7 +223,7 @@ pub fn upgrade_project_tools(
         });
     }
 
-    let outcomes = install_parallel(paths, client, &plan, offline)?;
+    let outcomes = install_parallel_with_progress(paths, client, &plan, offline, progress)?;
     if locate_shim_binary(paths).is_some() {
         let _ = rebuild_shims(paths);
     }

@@ -32,4 +32,14 @@ pub enum PluginError {
     MissingChecksum(String),
     #[error("community plugin '{0}' not found in vfox registry")]
     CommunityPluginNotFound(String),
+    #[error("{}", rate_limit_message(*.has_token))]
+    GitHubRateLimited { has_token: bool },
+}
+
+fn rate_limit_message(has_token: bool) -> &'static str {
+    if has_token {
+        "GitHub API rate limit exceeded for configured GITHUB_TOKEN/GH_TOKEN; wait for reset or use another token"
+    } else {
+        "GitHub API rate limit exceeded (60 req/hr anonymous); set GITHUB_TOKEN or GH_TOKEN to raise the limit to 5,000 req/hr"
+    }
 }

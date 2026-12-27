@@ -138,7 +138,7 @@ impl ToolBackend for DeclarativePlugin {
             PluginVersionSource::GithubReleases { repo, tag_prefix } => {
                 let url = format!("https://api.github.com/repos/{repo}/releases?per_page=100");
                 let releases: Vec<GithubReleaseEntry> =
-                    client.get(&url).send()?.error_for_status()?.json()?;
+                    crate::github::github_get(client, &url)?.json()?;
 
                 let mut versions: Vec<RemoteVersion> = releases
                     .into_iter()

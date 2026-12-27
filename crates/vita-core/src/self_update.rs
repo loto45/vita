@@ -110,11 +110,7 @@ pub fn run_self_update(
         ),
     };
 
-    let release: ReleasePayload = client
-        .get(&release_url)
-        .send()?
-        .error_for_status()?
-        .json()?;
+    let release: ReleasePayload = vita_plugins::github_get(&client, &release_url)?.json()?;
 
     let latest_version = normalize_version(&release.tag_name).to_string();
     let current_normalized = normalize_version(current_version).to_string();

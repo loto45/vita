@@ -12,8 +12,8 @@ use vita_env::VitaPaths;
 use vita_plugins::{Platform, PluginError, PluginRegistry, RemoteVersion, select_matching_version};
 use vita_store::{
     InstallOutcome, InstallPlanItem, LOCKFILE_NAME, LOCKFILE_VERSION, LockedArtifact, LockedTool,
-    StoreError, VitaLockfile, install_parallel, list_installed, read_cached_versions,
-    tool_bin_dirs_for, write_cached_versions,
+    ProgressCallback, StoreError, VitaLockfile, install_parallel_with_progress, list_installed,
+    read_cached_versions, tool_bin_dirs_for, write_cached_versions,
 };
 
 use crate::error::CoreError;
@@ -174,6 +174,18 @@ pub fn install_tool_specs(
     explicit_specs: &[ToolSpec],
     offline: bool,
 ) -> Result<Vec<InstallOutcome>, CoreError> {
+    install_tool_specs_with_progress(paths, registry, client, cwd, explicit_specs, offline, None)
+}
+
+pub fn install_tool_specs_with_progress(
+    paths: &VitaPaths,
+    registry: &mut PluginRegistry,
+    client: &Client,
+    cwd: &Path,
+    explicit_specs: &[ToolSpec],
+    offline: bool,
+    progress: Option<&ProgressCallback<'_>>,
+) -> Result<Vec<InstallOutcome>, CoreError> {
     let resolved_cfg = resolve_project_config(paths, cwd, None, None, Vec::new())?;
     let effective_offline = offline || resolved_cfg.settings.offline;
 
@@ -233,7 +245,8 @@ pub fn install_tool_specs(
         });
     }
 
-    let outcomes = install_parallel(paths, client, &plan, effective_offline)?;
+    let outcomes =
+        install_parallel_with_progress(paths, client, &plan, effective_offline, progress)?;
     if locate_shim_binary(paths).is_some() {
         let _ = rebuild_shims(paths);
     }

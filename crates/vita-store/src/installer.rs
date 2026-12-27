@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 use std::fs;
-use std::io;
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use reqwest::blocking::Client;
 use serde::Serialize;
@@ -11,6 +12,25 @@ use vita_plugins::{ArtifactSpec, compare_version_strings};
 use crate::archive::{compute_file_sha256, extract_artifact, verify_file_sha256};
 use crate::cache::downloads_cache_dir;
 use crate::error::StoreError;
+
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(80);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProgressPhase {
+    Downloading,
+    Extracting,
+    Done,
+}
+
+#[derive(Debug, Clone)]
+pub struct ProgressEvent {
+    pub label: String,
+    pub downloaded: u64,
+    pub total: Option<u64>,
+    pub phase: ProgressPhase,
+}
+
+pub type ProgressCallback<'a> = dyn Fn(&ProgressEvent) + Send + Sync + 'a;
 
 #[derive(Debug, Clone)]
 pub struct InstallPlanItem {
@@ -89,6 +109,16 @@ pub fn install_parallel(
     items: &[InstallPlanItem],
     offline: bool,
 ) -> Result<Vec<InstallOutcome>, StoreError> {
+    install_parallel_with_progress(paths, client, items, offline, None)
+}
+
+pub fn install_parallel_with_progress(
+    paths: &VitaPaths,
+    client: &Client,
+    items: &[InstallPlanItem],
+    offline: bool,
+    progress: Option<&ProgressCallback<'_>>,
+) -> Result<Vec<InstallOutcome>, StoreError> {
     if items.is_empty() {
         return Ok(Vec::new());
     }
@@ -96,7 +126,11 @@ pub fn install_parallel(
     let results: Vec<Result<InstallOutcome, StoreError>> = std::thread::scope(|scope| {
         let handles: Vec<_> = items
             .iter()
-            .map(|item| scope.spawn(move || install_single(paths, client, item, offline)))
+            .map(|item| {
+                scope.spawn(move || {
+                    install_single_with_progress(paths, client, item, offline, progress)
+                })
+            })
             .collect();
 
         handles
@@ -122,8 +156,20 @@ pub fn install_single(
     item: &InstallPlanItem,
     offline: bool,
 ) -> Result<InstallOutcome, StoreError> {
+    install_single_with_progress(paths, client, item, offline, None)
+}
+
+pub fn install_single_with_progress(
+    paths: &VitaPaths,
+    client: &Client,
+    item: &InstallPlanItem,
+    offline: bool,
+    progress: Option<&ProgressCallback<'_>>,
+) -> Result<InstallOutcome, StoreError> {
+    let label = format!("{}@{}", item.tool, item.resolved);
     let final_dir = version_install_dir(paths, &item.tool, &item.resolved);
     if final_dir.is_dir() {
+        emit_progress(progress, &label, 0, None, ProgressPhase::Done);
         return Ok(InstallOutcome {
             tool: item.tool.clone(),
             version: item.resolved.clone(),
@@ -134,39 +180,10 @@ pub fn install_single(
         });
     }
 
-    let cache_dir = downloads_cache_dir(paths);
-    fs::create_dir_all(&cache_dir).map_err(|source| StoreError::Io {
-        path: cache_dir.clone(),
-        source,
-    })?;
+    let (cached_archive, from_cache) =
+        prepare_cached_archive(paths, client, item, offline, &label, progress)?;
 
-    let cached_archive = cache_dir.join(format!(
-        "{}-{}-{}",
-        item.tool, item.resolved, item.artifact.filename
-    ));
-    let mut from_cache = false;
-
-    if cached_archive.is_file() {
-        if let Some(expected) = &item.artifact.sha256 {
-            if verify_file_sha256(&cached_archive, expected, &item.artifact.filename).is_ok() {
-                from_cache = true;
-            } else {
-                let _ = fs::remove_file(&cached_archive);
-            }
-        } else {
-            from_cache = true;
-        }
-    }
-
-    if !from_cache {
-        if offline {
-            return Err(StoreError::OfflineUnavailable(format!(
-                "{}@{}",
-                item.tool, item.resolved
-            )));
-        }
-        download_to_path(client, &item.artifact.url, &cached_archive)?;
-    }
+    emit_progress(progress, &label, 0, None, ProgressPhase::Extracting);
 
     let verified_sha256 = match &item.artifact.sha256 {
         Some(expected) => verify_file_sha256(&cached_archive, expected, &item.artifact.filename)?,
@@ -209,6 +226,7 @@ pub fn install_single(
     if let Err(source) = fs::rename(&staged_path, &final_dir) {
         let _ = fs::remove_dir_all(&staged_path);
         if final_dir.is_dir() {
+            emit_progress(progress, &label, 0, None, ProgressPhase::Done);
             return Ok(InstallOutcome {
                 tool: item.tool.clone(),
                 version: item.resolved.clone(),
@@ -224,6 +242,8 @@ pub fn install_single(
         });
     }
 
+    emit_progress(progress, &label, 0, None, ProgressPhase::Done);
+
     Ok(InstallOutcome {
         tool: item.tool.clone(),
         version: item.resolved.clone(),
@@ -232,6 +252,48 @@ pub fn install_single(
         from_cache,
         already_installed: false,
     })
+}
+
+fn prepare_cached_archive(
+    paths: &VitaPaths,
+    client: &Client,
+    item: &InstallPlanItem,
+    offline: bool,
+    label: &str,
+    progress: Option<&ProgressCallback<'_>>,
+) -> Result<(PathBuf, bool), StoreError> {
+    let cache_dir = downloads_cache_dir(paths);
+    fs::create_dir_all(&cache_dir).map_err(|source| StoreError::Io {
+        path: cache_dir.clone(),
+        source,
+    })?;
+
+    let cached_archive = cache_dir.join(format!(
+        "{}-{}-{}",
+        item.tool, item.resolved, item.artifact.filename
+    ));
+    let mut from_cache = false;
+
+    if cached_archive.is_file() {
+        if let Some(expected) = &item.artifact.sha256 {
+            if verify_file_sha256(&cached_archive, expected, &item.artifact.filename).is_ok() {
+                from_cache = true;
+            } else {
+                let _ = fs::remove_file(&cached_archive);
+            }
+        } else {
+            from_cache = true;
+        }
+    }
+
+    if !from_cache {
+        if offline {
+            return Err(StoreError::OfflineUnavailable(label.to_string()));
+        }
+        download_to_path(client, &item.artifact.url, &cached_archive, label, progress)?;
+    }
+
+    Ok((cached_archive, from_cache))
 }
 
 pub fn uninstall_version(
@@ -253,7 +315,13 @@ pub fn uninstall_version(
     Ok(target)
 }
 
-fn download_to_path(client: &Client, url: &str, dest: &Path) -> Result<(), StoreError> {
+fn download_to_path(
+    client: &Client,
+    url: &str,
+    dest: &Path,
+    label: &str,
+    progress: Option<&ProgressCallback<'_>>,
+) -> Result<(), StoreError> {
     let parent = dest.parent().unwrap_or_else(|| Path::new("."));
     let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(|source| StoreError::Io {
         path: parent.to_path_buf(),
@@ -261,10 +329,53 @@ fn download_to_path(client: &Client, url: &str, dest: &Path) -> Result<(), Store
     })?;
 
     let mut response = client.get(url).send()?.error_for_status()?;
-    io::copy(&mut response, &mut temp).map_err(|source| StoreError::Io {
-        path: dest.to_path_buf(),
-        source,
-    })?;
+    let total = response.content_length();
+    emit_progress(progress, label, 0, total, ProgressPhase::Downloading);
+
+    if progress.is_none() {
+        io::copy(&mut response, &mut temp).map_err(|source| StoreError::Io {
+            path: dest.to_path_buf(),
+            source,
+        })?;
+    } else {
+        let mut buffer = [0u8; 16_384];
+        let mut downloaded = 0u64;
+        let mut last_tick = Instant::now();
+        loop {
+            let count = response
+                .read(&mut buffer)
+                .map_err(|source| StoreError::Io {
+                    path: dest.to_path_buf(),
+                    source,
+                })?;
+            if count == 0 {
+                break;
+            }
+            temp.write_all(&buffer[..count])
+                .map_err(|source| StoreError::Io {
+                    path: dest.to_path_buf(),
+                    source,
+                })?;
+            downloaded += count as u64;
+            if last_tick.elapsed() >= PROGRESS_INTERVAL {
+                emit_progress(
+                    progress,
+                    label,
+                    downloaded,
+                    total,
+                    ProgressPhase::Downloading,
+                );
+                last_tick = Instant::now();
+            }
+        }
+        emit_progress(
+            progress,
+            label,
+            downloaded,
+            total,
+            ProgressPhase::Downloading,
+        );
+    }
 
     temp.persist(dest).map_err(|err| StoreError::Io {
         path: dest.to_path_buf(),
@@ -272,6 +383,23 @@ fn download_to_path(client: &Client, url: &str, dest: &Path) -> Result<(), Store
     })?;
 
     Ok(())
+}
+
+fn emit_progress(
+    progress: Option<&ProgressCallback<'_>>,
+    label: &str,
+    downloaded: u64,
+    total: Option<u64>,
+    phase: ProgressPhase,
+) {
+    if let Some(callback) = progress {
+        callback(&ProgressEvent {
+            label: label.to_string(),
+            downloaded,
+            total,
+            phase,
+        });
+    }
 }
 
 #[cfg(test)]

@@ -1,12 +1,13 @@
 use std::env;
 use std::process::ExitCode;
 
-use vita_core::{build_http_client, install_tool_specs, lock_project};
+use vita_core::{build_http_client, install_tool_specs_with_progress, lock_project};
 use vita_env::VitaPaths;
 use vita_plugins::PluginRegistry;
+use vita_store::ProgressCallback;
 
 use crate::cli::{LockArgs, SyncArgs};
-use crate::output::{self, Theme};
+use crate::output::{self, ProgressRenderer, Theme};
 
 pub fn execute_lock(
     paths: &VitaPaths,
@@ -52,8 +53,20 @@ pub fn execute_sync(
     let mut registry = PluginRegistry::load(&paths.plugins_dir()).map_err(|err| err.to_string())?;
     let client = build_http_client(version).map_err(|err| err.to_string())?;
 
-    let outcomes = install_tool_specs(paths, &mut registry, &client, &cwd, &[], args.offline)
-        .map_err(|err| err.to_string())?;
+    let renderer = ProgressRenderer::new(json);
+    let callback = |event: &vita_store::ProgressEvent| renderer.handle(event);
+    let progress: Option<&ProgressCallback<'_>> = renderer.is_enabled().then_some(&callback as _);
+    let result = install_tool_specs_with_progress(
+        paths,
+        &mut registry,
+        &client,
+        &cwd,
+        &[],
+        args.offline,
+        progress,
+    );
+    renderer.finish();
+    let outcomes = result.map_err(|err| err.to_string())?;
 
     if json {
         output::print_json(&outcomes)?;

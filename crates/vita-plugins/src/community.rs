@@ -88,11 +88,7 @@ pub fn install_github_lua_plugin(
     repo: &str,
 ) -> Result<LuaPlugin, PluginError> {
     let tarball_url = format!("https://api.github.com/repos/{owner}/{repo}/tarball");
-    let bytes = client
-        .get(&tarball_url)
-        .send()?
-        .error_for_status()?
-        .bytes()?;
+    let bytes = crate::github::github_get(client, &tarball_url)?.bytes()?;
 
     let clean_name = plugin_name.trim().to_ascii_lowercase();
     let dest_dir = plugins_dir.join(&clean_name);
