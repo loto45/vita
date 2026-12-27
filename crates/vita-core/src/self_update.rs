@@ -8,7 +8,7 @@ use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tar::Archive;
-use vita_env::{SHIM_BINARY_NAME, VITA_BINARY_NAME, VitaPaths};
+use vita_env::{SHIM_BINARY_NAME, ShellKind, VITA_BINARY_NAME, VitaPaths};
 use zip::ZipArchive;
 
 use crate::error::CoreError;
@@ -188,15 +188,25 @@ pub fn run_self_update(
 
 fn refresh_shims_with_new_binary(paths: &VitaPaths) {
     let new_vita = paths.vita_binary();
-    if new_vita.is_file()
-        && std::process::Command::new(&new_vita)
+    if new_vita.is_file() {
+        for shell in ShellKind::all() {
+            if paths.completion_file(shell).is_file() {
+                let _ = std::process::Command::new(&new_vita)
+                    .args(["completion", shell.as_str(), "--write"])
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+            }
+        }
+        if std::process::Command::new(&new_vita)
             .args(["shims", "--rebuild"])
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status()
             .is_ok_and(|status| status.success())
-    {
-        return;
+        {
+            return;
+        }
     }
 
     if crate::shims::locate_shim_binary(paths).is_some() {

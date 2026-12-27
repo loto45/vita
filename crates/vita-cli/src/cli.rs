@@ -145,6 +145,11 @@ impl From<ModeArg> for ActivationMode {
 pub struct CompletionArgs {
     #[arg(value_enum, help = "Target shell to generate completions for")]
     pub shell: ShellArg,
+    #[arg(
+        long,
+        help = "Write static completion script into VITA_DATA_DIR/completions"
+    )]
+    pub write: bool,
 }
 
 #[derive(Debug, Args)]

@@ -33,10 +33,72 @@ pub fn render_activation_script(
 ) -> String {
     let install_dir = escape_for_shell(shell, &paths.install_dir);
     let shims_dir = escape_for_shell(shell, &paths.shims_dir());
+    let completion_snippet = render_completion_snippet(shell, paths);
 
     match (shell, mode) {
-        (ShellKind::Bash, ActivationMode::Hook) => format!(
-            "export VITA_SHELL=bash\n\
+        (ShellKind::Bash, ActivationMode::Hook) => {
+            render_bash_hook_activation(&install_dir, &completion_snippet)
+        }
+        (ShellKind::Zsh, ActivationMode::Hook) => {
+            render_zsh_hook_activation(&install_dir, &completion_snippet)
+        }
+        (ShellKind::Fish, ActivationMode::Hook) => {
+            render_fish_hook_activation(&install_dir, &completion_snippet)
+        }
+        (ShellKind::Pwsh, ActivationMode::Hook) => {
+            let vita_bin = escape_for_shell(shell, &paths.vita_binary());
+            render_pwsh_hook_activation(&install_dir, &vita_bin, &completion_snippet)
+        }
+        (ShellKind::Bash | ShellKind::Zsh, ActivationMode::Shims) => {
+            let name = shell.as_str();
+            format!(
+                "export VITA_SHELL={name}\n\
+export PATH=\"{shims_dir}:{install_dir}:$PATH\"\n\
+{completion_snippet}"
+            )
+        }
+        (ShellKind::Fish, ActivationMode::Shims) => format!(
+            "set -gx VITA_SHELL fish\n\
+fish_add_path -p \"{install_dir}\"\n\
+fish_add_path -p \"{shims_dir}\"\n\
+{completion_snippet}"
+        ),
+        (ShellKind::Pwsh, ActivationMode::Shims) => format!(
+            "$env:VITA_SHELL = 'pwsh'\n\
+$env:PATH = '{shims_dir}' + [IO.Path]::PathSeparator + '{install_dir}' + [IO.Path]::PathSeparator + $env:PATH\n\
+{completion_snippet}"
+        ),
+    }
+}
+
+fn render_completion_snippet(shell: ShellKind, paths: &VitaPaths) -> String {
+    let comp_file = escape_for_shell(shell, &paths.completion_file(shell));
+    match shell {
+        ShellKind::Bash => format!("if [ -f \"{comp_file}\" ]; then . \"{comp_file}\"; fi\n"),
+        ShellKind::Zsh => {
+            let comp_dir = escape_for_shell(shell, &paths.completions_dir());
+            format!(
+                "if [ -f \"{comp_file}\" ]; then\n\
+  if (( $+functions[compdef] )); then\n\
+    source \"{comp_file}\"\n\
+  else\n\
+    fpath=(\"{comp_dir}\" $fpath)\n\
+  fi\n\
+fi\n"
+            )
+        }
+        ShellKind::Fish => format!(
+            "if test -f \"{comp_file}\"\n\
+  source \"{comp_file}\"\n\
+end\n"
+        ),
+        ShellKind::Pwsh => format!("if (Test-Path '{comp_file}') {{ . '{comp_file}' }}\n"),
+    }
+}
+
+fn render_bash_hook_activation(install_dir: &str, completion_snippet: &str) -> String {
+    format!(
+        "export VITA_SHELL=bash\n\
 case \":$PATH:\" in\n\
   *:\"{install_dir}\":*) ;;\n\
   *) export PATH=\"{install_dir}:$PATH\" ;;\n\
@@ -45,17 +107,40 @@ _vita_hook() {{\n\
   local previous_exit=$?\n\
   if [ \"${{_VITA_LAST_PWD:-}}\" != \"$PWD\" ]; then\n\
     _VITA_LAST_PWD=\"$PWD\"\n\
-    eval \"$(vita hook-env -s bash)\"\n\
+    eval \"$(command vita hook-env -s bash)\"\n\
   fi\n\
   return $previous_exit\n\
+}}\n\
+vita() {{\n\
+  command vita \"$@\"\n\
+  local _vita_exit=$?\n\
+  local _vita_cmd=\"\"\n\
+  local _vita_arg\n\
+  for _vita_arg in \"$@\"; do\n\
+    case \"$_vita_arg\" in\n\
+      -*) ;;\n\
+      *) _vita_cmd=\"$_vita_arg\"; break ;;\n\
+    esac\n\
+  done\n\
+  case \"$_vita_cmd\" in\n\
+    use|u|install|i|uninstall|rm|upgrade|up|sync|trust|init)\n\
+      _VITA_LAST_PWD=\"\"\n\
+      _vita_hook\n\
+      ;;\n\
+  esac\n\
+  return $_vita_exit\n\
 }}\n\
 if [[ \";${{PROMPT_COMMAND:-}};\" != *\";_vita_hook;\"* ]]; then\n\
   PROMPT_COMMAND=\"_vita_hook${{PROMPT_COMMAND:+;$PROMPT_COMMAND}}\"\n\
 fi\n\
+{completion_snippet}\
 _vita_hook\n"
-        ),
-        (ShellKind::Zsh, ActivationMode::Hook) => format!(
-            "export VITA_SHELL=zsh\n\
+    )
+}
+
+fn render_zsh_hook_activation(install_dir: &str, completion_snippet: &str) -> String {
+    format!(
+        "export VITA_SHELL=zsh\n\
 case \":$PATH:\" in\n\
   *:\"{install_dir}\":*) ;;\n\
   *) export PATH=\"{install_dir}:$PATH\" ;;\n\
@@ -63,34 +148,102 @@ esac\n\
 _vita_hook() {{\n\
   if [[ \"${{_VITA_LAST_PWD:-}}\" != \"$PWD\" ]]; then\n\
     _VITA_LAST_PWD=\"$PWD\"\n\
-    eval \"$(vita hook-env -s zsh)\"\n\
+    eval \"$(command vita hook-env -s zsh)\"\n\
   fi\n\
+}}\n\
+vita() {{\n\
+  command vita \"$@\"\n\
+  local _vita_exit=$?\n\
+  local _vita_cmd=\"\"\n\
+  local _vita_arg\n\
+  for _vita_arg in \"$@\"; do\n\
+    case \"$_vita_arg\" in\n\
+      -*) ;;\n\
+      *) _vita_cmd=\"$_vita_arg\"; break ;;\n\
+    esac\n\
+  done\n\
+  case \"$_vita_cmd\" in\n\
+    use|u|install|i|uninstall|rm|upgrade|up|sync|trust|init)\n\
+      _VITA_LAST_PWD=\"\"\n\
+      _vita_hook\n\
+      ;;\n\
+  esac\n\
+  return $_vita_exit\n\
 }}\n\
 autoload -Uz add-zsh-hook\n\
 add-zsh-hook chpwd _vita_hook\n\
+{completion_snippet}\
 _vita_hook\n"
-        ),
-        (ShellKind::Fish, ActivationMode::Hook) => format!(
-            "set -gx VITA_SHELL fish\n\
+    )
+}
+
+fn render_fish_hook_activation(install_dir: &str, completion_snippet: &str) -> String {
+    format!(
+        "set -gx VITA_SHELL fish\n\
 fish_add_path -p \"{install_dir}\"\n\
 function _vita_hook --on-variable PWD\n\
   if test \"$_VITA_LAST_PWD\" != \"$PWD\"\n\
     set -g _VITA_LAST_PWD \"$PWD\"\n\
-    vita hook-env -s fish | source\n\
+    command vita hook-env -s fish | source\n\
   end\n\
 end\n\
+function vita --wraps vita\n\
+  command vita $argv\n\
+  set -l _vita_exit $status\n\
+  set -l _vita_cmd \"\"\n\
+  for _vita_arg in $argv\n\
+    if not string match -q -- '-*' $_vita_arg\n\
+      set _vita_cmd $_vita_arg\n\
+      break\n\
+    end\n\
+  end\n\
+  switch $_vita_cmd\n\
+    case use u install i uninstall rm upgrade up sync trust init\n\
+      set -g _VITA_LAST_PWD \"\"\n\
+      _vita_hook\n\
+  end\n\
+  return $_vita_exit\n\
+end\n\
+{completion_snippet}\
 _vita_hook\n"
-        ),
-        (ShellKind::Pwsh, ActivationMode::Hook) => format!(
-            "$env:VITA_SHELL = 'pwsh'\n\
+    )
+}
+
+fn render_pwsh_hook_activation(
+    install_dir: &str,
+    vita_bin: &str,
+    completion_snippet: &str,
+) -> String {
+    format!(
+        "$env:VITA_SHELL = 'pwsh'\n\
 if (-not ($env:PATH.Split([IO.Path]::PathSeparator) -contains '{install_dir}')) {{\n\
   $env:PATH = '{install_dir}' + [IO.Path]::PathSeparator + $env:PATH\n\
+}}\n\
+$global:_VitaBin = '{vita_bin}'\n\
+if (-not (Test-Path $global:_VitaBin)) {{\n\
+  $global:_VitaBin = (Get-Command -Name vita -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)\n\
 }}\n\
 function global:_vita_hook {{\n\
   if ($global:_VitaLastPwd -ne $PWD.Path) {{\n\
     $global:_VitaLastPwd = $PWD.Path\n\
-    vita hook-env -s pwsh | Out-String | Invoke-Expression\n\
+    & $global:_VitaBin hook-env -s pwsh | Out-String | Invoke-Expression\n\
   }}\n\
+}}\n\
+function global:vita {{\n\
+  & $global:_VitaBin @args\n\
+  $exitCode = $LASTEXITCODE\n\
+  $cmd = ''\n\
+  foreach ($arg in $args) {{\n\
+    if ($arg -and -not $arg.ToString().StartsWith('-')) {{\n\
+      $cmd = $arg.ToString()\n\
+      break\n\
+    }}\n\
+  }}\n\
+  if ($cmd -in @('use','u','install','i','uninstall','rm','upgrade','up','sync','trust','init')) {{\n\
+    $global:_VitaLastPwd = ''\n\
+    _vita_hook\n\
+  }}\n\
+  $global:LASTEXITCODE = $exitCode\n\
 }}\n\
 if (-not (Test-Path function:global:_vita_original_prompt)) {{\n\
   Copy-Item function:global:prompt function:global:_vita_original_prompt\n\
@@ -99,25 +252,9 @@ if (-not (Test-Path function:global:_vita_original_prompt)) {{\n\
     _vita_original_prompt\n\
   }}\n\
 }}\n\
+{completion_snippet}\
 _vita_hook\n"
-        ),
-        (ShellKind::Bash | ShellKind::Zsh, ActivationMode::Shims) => {
-            let name = shell.as_str();
-            format!(
-                "export VITA_SHELL={name}\n\
-export PATH=\"{shims_dir}:{install_dir}:$PATH\"\n"
-            )
-        }
-        (ShellKind::Fish, ActivationMode::Shims) => format!(
-            "set -gx VITA_SHELL fish\n\
-fish_add_path -p \"{install_dir}\"\n\
-fish_add_path -p \"{shims_dir}\"\n"
-        ),
-        (ShellKind::Pwsh, ActivationMode::Shims) => format!(
-            "$env:VITA_SHELL = 'pwsh'\n\
-$env:PATH = '{shims_dir}' + [IO.Path]::PathSeparator + '{install_dir}' + [IO.Path]::PathSeparator + $env:PATH\n"
-        ),
-    }
+    )
 }
 
 pub fn render_hook_env_script(
@@ -626,5 +763,96 @@ mod tests {
         assert!(fish.contains("set -e __VITA_DIFF"));
         assert!(fish.contains("set -gx PATH "));
         assert!(!fish.contains(&java_str));
+    }
+
+    #[test]
+    fn renders_instant_vita_wrapper_and_completions_for_all_shells() {
+        let paths = sample_paths();
+        for shell in ShellKind::all() {
+            let hook = render_activation_script(shell, &paths, ActivationMode::Hook);
+            assert!(hook.contains("use"));
+            assert!(hook.contains("sync"));
+            assert!(hook.contains("_vita_hook"));
+            assert!(hook.contains("completions"));
+
+            let shims = render_activation_script(shell, &paths, ActivationMode::Shims);
+            assert!(shims.contains("completions"));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn bash_wrapper_refreshes_same_directory_and_preserves_exit_code() {
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+        use std::process::Command;
+
+        let temp = tempfile::tempdir().expect("tempdir");
+        let bin_dir = temp.path().join("bin");
+        let data_dir = temp.path().join("data");
+        let comp_dir = data_dir.join("completions");
+        fs::create_dir_all(&bin_dir).expect("mkdir bin");
+        fs::create_dir_all(&comp_dir).expect("mkdir completions");
+
+        let count_file = temp.path().join("hook_count");
+        let comp_marker = temp.path().join("comp_loaded");
+        fs::write(
+            comp_dir.join("vita.bash"),
+            format!("echo loaded > '{}'\n", comp_marker.display()),
+        )
+        .expect("write completion");
+
+        let mock_vita = bin_dir.join("vita");
+        let mock_script = format!(
+            "#!/usr/bin/env bash\n\
+if [ \"$1\" = \"hook-env\" ]; then\n\
+  n=$(cat '{count}' 2>/dev/null || echo 0)\n\
+  n=$((n + 1))\n\
+  echo \"$n\" > '{count}'\n\
+  echo \"export MOCK_HOOK_CALLS=$n\"\n\
+  exit 0\n\
+fi\n\
+if [ \"$1\" = \"use\" ]; then\n\
+  exit 7\n\
+fi\n\
+exit 0\n",
+            count = count_file.display()
+        );
+        fs::write(&mock_vita, mock_script).expect("write mock vita");
+        let mut perms = fs::metadata(&mock_vita).expect("meta").permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&mock_vita, perms).expect("chmod");
+
+        let paths = VitaPaths {
+            home_dir: temp.path().to_path_buf(),
+            install_dir: bin_dir,
+            config_dir: temp.path().join("config"),
+            data_dir,
+            cache_dir: temp.path().join("cache"),
+        };
+        let activation = render_activation_script(ShellKind::Bash, &paths, ActivationMode::Hook);
+        let test_script = format!(
+            "{activation}\n\
+initial=$MOCK_HOOK_CALLS\n\
+vita --version\n\
+after_version=$MOCK_HOOK_CALLS\n\
+vita use node@22\n\
+use_exit=$?\n\
+after_use=$MOCK_HOOK_CALLS\n\
+echo \"$initial:$after_version:$use_exit:$after_use\"\n"
+        );
+        let output = Command::new("bash")
+            .arg("-c")
+            .arg(test_script)
+            .output()
+            .expect("run bash");
+        assert!(
+            output.status.success(),
+            "bash stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(stdout.trim(), "1:1:7:2");
+        assert!(comp_marker.is_file());
     }
 }

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::error::EnvError;
+use crate::shell::ShellKind;
 
 pub const VITA_BINARY_NAME: &str = if cfg!(windows) { "vita.exe" } else { "vita" };
 pub const SHIM_BINARY_NAME: &str = if cfg!(windows) {
@@ -91,6 +92,20 @@ impl VitaPaths {
         self.data_dir.join("plugins")
     }
 
+    pub fn completions_dir(&self) -> PathBuf {
+        self.data_dir.join("completions")
+    }
+
+    pub fn completion_file(&self, shell: ShellKind) -> PathBuf {
+        let filename = match shell {
+            ShellKind::Bash => "vita.bash",
+            ShellKind::Zsh => "_vita",
+            ShellKind::Fish => "vita.fish",
+            ShellKind::Pwsh => "vita.ps1",
+        };
+        self.completions_dir().join(filename)
+    }
+
     pub fn global_config_file(&self) -> PathBuf {
         self.config_dir.join("vita.toml")
     }
@@ -115,6 +130,7 @@ impl VitaPaths {
             self.installs_dir(),
             self.shims_dir(),
             self.plugins_dir(),
+            self.completions_dir(),
             self.cache_dir.clone(),
         ]
     }
@@ -228,5 +244,30 @@ mod tests {
             temp.path(),
             Some(&OsString::from("/nonexistent/vita/path"))
         ));
+    }
+
+    #[test]
+    fn resolves_completion_files_for_all_shells() {
+        let env_map = HashMap::from([("HOME", "/tmp/vita-home")]);
+        let paths = VitaPaths::from_lookup(lookup_from(&env_map)).expect("paths");
+        let dir = paths.completions_dir();
+        assert_eq!(
+            dir,
+            PathBuf::from("/tmp/vita-home")
+                .join(".local")
+                .join("share")
+                .join("vita")
+                .join("completions")
+        );
+        assert_eq!(
+            paths.completion_file(ShellKind::Bash),
+            dir.join("vita.bash")
+        );
+        assert_eq!(paths.completion_file(ShellKind::Zsh), dir.join("_vita"));
+        assert_eq!(
+            paths.completion_file(ShellKind::Fish),
+            dir.join("vita.fish")
+        );
+        assert_eq!(paths.completion_file(ShellKind::Pwsh), dir.join("vita.ps1"));
     }
 }

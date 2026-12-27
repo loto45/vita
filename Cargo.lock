@@ -1596,7 +1596,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vita-cli"
-version = "0.1.9"
+version = "1.0.0"
 dependencies = [
  "anstream",
  "clap",
@@ -1614,7 +1614,7 @@ dependencies = [
 
 [[package]]
 name = "vita-config"
-version = "0.1.9"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1625,7 +1625,7 @@ dependencies = [
 
 [[package]]
 name = "vita-core"
-version = "0.1.9"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "hex",
@@ -1645,7 +1645,7 @@ dependencies = [
 
 [[package]]
 name = "vita-env"
-version = "0.1.9"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1655,7 +1655,7 @@ dependencies = [
 
 [[package]]
 name = "vita-plugins"
-version = "0.1.9"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "mlua",
@@ -1671,7 +1671,7 @@ dependencies = [
 
 [[package]]
 name = "vita-shim"
-version = "0.1.9"
+version = "1.0.0"
 dependencies = [
  "vita-config",
  "vita-env",
@@ -1679,7 +1679,7 @@ dependencies = [
 
 [[package]]
 name = "vita-store"
-version = "0.1.9"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "hex",
@@ -1699,7 +1699,7 @@ dependencies = [
 
 [[package]]
 name = "vita-tasks"
-version = "0.1.9"
+version = "1.0.0"
 dependencies = [
  "hex",
  "serde",

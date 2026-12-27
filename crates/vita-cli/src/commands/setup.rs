@@ -4,6 +4,7 @@ use vita_core::{ProfileStatus, SetupOptions, run_setup};
 use vita_env::VitaPaths;
 
 use crate::cli::SetupArgs;
+use crate::commands::completion::write_completion_file;
 use crate::output::{self, Theme};
 
 pub fn execute(paths: &VitaPaths, args: &SetupArgs, json: bool) -> Result<ExitCode, String> {
@@ -15,6 +16,11 @@ pub fn execute(paths: &VitaPaths, args: &SetupArgs, json: bool) -> Result<ExitCo
     };
 
     let report = run_setup(paths, &options).map_err(|err| err.to_string())?;
+    let completion_path = if args.dry_run {
+        paths.completion_file(report.shell)
+    } else {
+        write_completion_file(paths, report.shell)?
+    };
 
     if json {
         output::print_json(&report)?;
@@ -65,6 +71,12 @@ pub fn execute(paths: &VitaPaths, args: &SetupArgs, json: bool) -> Result<ExitCo
         }
     }
 
+    let completion_label = if args.dry_run {
+        "Would install completions"
+    } else {
+        "Installed completions"
+    };
+    theme.step_ok(completion_label, &completion_path.display().to_string());
     theme.step_info("Active shims", &report.shims_total.to_string());
     Ok(ExitCode::SUCCESS)
 }

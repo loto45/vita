@@ -42,7 +42,7 @@ jobs:
             echo "Rust comments found"
             exit 1
           fi
-          if rg -n '^\s*#[^!]' install.sh uninstall.sh install.ps1 uninstall.ps1 .github/workflows/ci.yml .github/workflows/release.yml; then
+          if rg -n '^\s*#[^!]' install.sh uninstall.sh install.ps1 uninstall.ps1 .github/workflows/ci.yml .github/workflows/release.yml .github/workflows/e2e-upstream.yml; then
             echo "Script or workflow comments found"
             exit 1
           fi

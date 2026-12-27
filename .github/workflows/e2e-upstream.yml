@@ -1,0 +1,117 @@
+name: E2E Upstream
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-upstream-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  upstream:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build vita and vita-shim binaries
+        run: cargo build --locked --bins
+
+      - name: Run upstream runtime E2E on Unix
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          WORK_ROOT="$(mktemp -d)"
+          export VITA_HOME="$WORK_ROOT/vita-home"
+          export VITA_INSTALL_DIR="$WORK_ROOT/bin"
+          mkdir -p "$VITA_INSTALL_DIR" "$WORK_ROOT/project"
+          cp target/debug/vita "$VITA_INSTALL_DIR/vita"
+          cp target/debug/vita-shim "$VITA_INSTALL_DIR/vita-shim"
+          export PATH="$VITA_INSTALL_DIR:$PATH"
+          cd "$WORK_ROOT/project"
+          vita setup --shell bash --no-modify-profile
+          vita init
+          vita use node@22
+          vita use python@3.13
+          vita use go@1.23
+          vita use uv@latest
+          vita shims --rebuild
+          vita doctor
+          vita current
+          vita which node
+          vita which python
+          vita which go
+          vita which uv
+          vita exec -- node --version
+          vita exec -- python --version
+          vita exec -- go version
+          vita exec -- uv --version
+
+      - name: Run upstream runtime E2E on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $workRoot = Join-Path $env:RUNNER_TEMP "vita-e2e-$(Get-Random)"
+          $env:VITA_HOME = Join-Path $workRoot "vita-home"
+          $env:VITA_INSTALL_DIR = Join-Path $workRoot "bin"
+          $projectDir = Join-Path $workRoot "project"
+          New-Item -ItemType Directory -Path $env:VITA_INSTALL_DIR, $projectDir -Force | Out-Null
+          Copy-Item "target\debug\vita.exe" (Join-Path $env:VITA_INSTALL_DIR "vita.exe")
+          Copy-Item "target\debug\vita-shim.exe" (Join-Path $env:VITA_INSTALL_DIR "vita-shim.exe")
+          $env:PATH = "$env:VITA_INSTALL_DIR;$env:PATH"
+          Set-Location $projectDir
+          vita setup --shell pwsh --no-modify-profile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita init
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita use node@22
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita use python@3.13
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita use go@1.23
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita use uv@latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita shims --rebuild
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita doctor
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita current
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita which node
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita which python
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita which go
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita which uv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita exec -- node --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita exec -- python --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita exec -- go version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          vita exec -- uv --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

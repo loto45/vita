@@ -6,7 +6,7 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -78,6 +78,10 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -86,7 +90,60 @@ jobs:
 
       - name: Generate SHA256SUMS
         working-directory: artifacts
-        run: sha256sum vita-* > SHA256SUMS.txt
+        run: sha256sum vita-v* > SHA256SUMS.txt
+
+      - name: Generate Scoop manifest
+        working-directory: artifacts
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          VERSION="${TAG#v}"
+          WIN_X64_HASH="$(awk -v f="vita-${TAG}-x86_64-pc-windows-msvc.zip" '$2 == f { print $1 }' SHA256SUMS.txt)"
+          WIN_ARM64_HASH="$(awk -v f="vita-${TAG}-aarch64-pc-windows-msvc.zip" '$2 == f { print $1 }' SHA256SUMS.txt)"
+          jq -n \
+            --arg version "$VERSION" \
+            --arg tag "$TAG" \
+            --arg repo "$REPO" \
+            --arg x64_hash "$WIN_X64_HASH" \
+            --arg arm64_hash "$WIN_ARM64_HASH" \
+            '{
+              version: $version,
+              description: "Fast, reproducible runtime version, environment, and task manager written in Rust.",
+              homepage: ("https://github.com/" + $repo),
+              license: "MIT",
+              architecture: {
+                "64bit": {
+                  url: ("https://github.com/" + $repo + "/releases/download/" + $tag + "/vita-" + $tag + "-x86_64-pc-windows-msvc.zip"),
+                  hash: $x64_hash
+                },
+                "arm64": {
+                  url: ("https://github.com/" + $repo + "/releases/download/" + $tag + "/vita-" + $tag + "-aarch64-pc-windows-msvc.zip"),
+                  hash: $arm64_hash
+                }
+              },
+              bin: ["vita.exe", "vita-shim.exe"],
+              checkver: "github",
+              autoupdate: {
+                architecture: {
+                  "64bit": {
+                    url: ("https://github.com/" + $repo + "/releases/download/v$version/vita-v$version-x86_64-pc-windows-msvc.zip")
+                  },
+                  "arm64": {
+                    url: ("https://github.com/" + $repo + "/releases/download/v$version/vita-v$version-aarch64-pc-windows-msvc.zip")
+                  }
+                },
+                hash: {
+                  url: "$baseurl/SHA256SUMS.txt"
+                }
+              }
+            }' > vita.json
+
+      - name: Attest Linux and Windows release archives
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: artifacts/vita-v*
 
       - uses: softprops/action-gh-release@v2
         with:
@@ -123,6 +180,10 @@ jobs:
   publish-macos:
     needs: [publish, build-macos]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -131,7 +192,63 @@ jobs:
 
       - name: Regenerate combined SHA256SUMS
         working-directory: artifacts
-        run: sha256sum vita-* > SHA256SUMS.txt
+        run: sha256sum vita-v* > SHA256SUMS.txt
+
+      - name: Generate Homebrew formula
+        working-directory: artifacts
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          VERSION="${TAG#v}"
+          MAC_ARM64_HASH="$(awk -v f="vita-${TAG}-aarch64-apple-darwin.tar.gz" '$2 == f { print $1 }' SHA256SUMS.txt)"
+          MAC_X64_HASH="$(awk -v f="vita-${TAG}-x86_64-apple-darwin.tar.gz" '$2 == f { print $1 }' SHA256SUMS.txt)"
+          LINUX_ARM64_HASH="$(awk -v f="vita-${TAG}-aarch64-unknown-linux-musl.tar.gz" '$2 == f { print $1 }' SHA256SUMS.txt)"
+          LINUX_X64_HASH="$(awk -v f="vita-${TAG}-x86_64-unknown-linux-musl.tar.gz" '$2 == f { print $1 }' SHA256SUMS.txt)"
+          cat <<EOF > vita.rb
+          class Vita < Formula
+            desc "Fast, reproducible runtime version, environment, and task manager written in Rust"
+            homepage "https://github.com/${REPO}"
+            version "${VERSION}"
+            license "MIT"
+
+            on_macos do
+              if Hardware::CPU.arm?
+                url "https://github.com/${REPO}/releases/download/${TAG}/vita-${TAG}-aarch64-apple-darwin.tar.gz"
+                sha256 "${MAC_ARM64_HASH}"
+              else
+                url "https://github.com/${REPO}/releases/download/${TAG}/vita-${TAG}-x86_64-apple-darwin.tar.gz"
+                sha256 "${MAC_X64_HASH}"
+              end
+            end
+
+            on_linux do
+              if Hardware::CPU.arm?
+                url "https://github.com/${REPO}/releases/download/${TAG}/vita-${TAG}-aarch64-unknown-linux-musl.tar.gz"
+                sha256 "${LINUX_ARM64_HASH}"
+              else
+                url "https://github.com/${REPO}/releases/download/${TAG}/vita-${TAG}-x86_64-unknown-linux-musl.tar.gz"
+                sha256 "${LINUX_X64_HASH}"
+              end
+            end
+
+            def install
+              bin.install "vita"
+              bin.install "vita-shim"
+              generate_completions_from_executable(bin/"vita", "completion")
+            end
+
+            test do
+              assert_match version.to_s, shell_output("#{bin}/vita --version")
+            end
+          end
+          EOF
+
+      - name: Attest macOS release archives
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: artifacts/vita-v*-apple-darwin.tar.gz
 
       - uses: softprops/action-gh-release@v2
         with:
