@@ -1,5 +1,6 @@
 pub mod activate;
 pub mod cache;
+pub mod completion;
 pub mod doctor;
 pub mod env_cmd;
 pub mod exec;

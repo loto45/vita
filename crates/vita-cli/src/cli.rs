@@ -99,6 +99,11 @@ pub enum Commands {
     Cache(CacheArgs),
     #[command(alias = "p", about = "Manage declarative TOML tool plugins")]
     Plugin(PluginArgs),
+    #[command(
+        alias = "completions",
+        about = "Generate shell tab-completion script for bash, zsh, fish, or pwsh"
+    )]
+    Completion(CompletionArgs),
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -134,6 +139,12 @@ impl From<ModeArg> for ActivationMode {
             ModeArg::Shims => Self::Shims,
         }
     }
+}
+
+#[derive(Debug, Args)]
+pub struct CompletionArgs {
+    #[arg(value_enum, help = "Target shell to generate completions for")]
+    pub shell: ShellArg,
 }
 
 #[derive(Debug, Args)]

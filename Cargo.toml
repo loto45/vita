@@ -12,7 +12,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.8"
+version = "0.1.9"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
@@ -27,6 +27,7 @@ vita-tasks = { path = "crates/vita-tasks" }
 vita-core = { path = "crates/vita-core" }
 anstream = "1.0"
 clap = { version = "4.5", features = ["derive", "env"] }
+clap_complete = "4.5"
 flate2 = "1.1"
 hex = "0.4"
 mlua = { version = "0.10", features = ["lua54", "vendored", "serialize"] }

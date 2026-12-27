@@ -1,19 +1,22 @@
 # Vita
 
+[![CI](https://github.com/loto45/vita/actions/workflows/ci.yml/badge.svg)](https://github.com/loto45/vita/actions/workflows/ci.yml)
+
 Fast, reproducible runtime version, environment, and task manager written in Rust.
 
 ## Highlights
 
 - **Universal language coverage**:
-  - Native Rust backends with SHA-256 verification: `node`, `go`, `python` (precompiled *python-build-standalone*), `bun`, `deno`, `java` (Eclipse Temurin), `zig`, and `rust`.
+  - Native Rust backends with SHA-256 verification: `node`, `go`, `python` (precompiled *python-build-standalone*), `bun`, `deno`, `java` (Eclipse Temurin), `zig`, and `rust` (complete standalone sysroot without requiring `rustup`).
   - Built-in catalog: `kotlin`, `gleam`, `odin`, `uv`, `jq`, `just`.
   - Declarative TOML plugins (`vita plugin add <path|url>`, `vita plugin new <name>`).
   - Embedded **Lua 5.4** runtime compatible with `vfox` plugins and automatic community discovery (`vita plugin search`, `vita plugin add <lang>`).
 - **Per-project and per-file resolution**:
   - Reads `vita.toml`, global config, legacy files (`.nvmrc`, `.tool-versions`, `mise.toml`, `go.mod`, `rust-toolchain.toml`, `.python-version`, `.ruby-version`, `.java-version`, `.sdkmanrc`, `global.json`, etc.), and inline `@vita` directives inside scripts (`// @vita node=20.18.0`).
-- **Deterministic lockfile & offline mode**: `vita.lock` with SHA-256 verification, parallel downloads, local cache, and `--offline`.
-- **Safe environment & parallel DAG tasks**: directory trust (`vita trust`), `.env` and profile loading (`vita env`), and a parallel DAG task runner with SHA-256 source-file caching (`vita run`, `vita tasks`).
-- **Hybrid activation**: fast shell hooks (`bash`, `zsh`, `fish`, `pwsh`) plus project-aware native `vita-shim`.
+  - Automatic toolchain exports: `JAVA_HOME`, `GOROOT`, and project Python `.venv` (`VIRTUAL_ENV` + `.venv/bin` or `.venv/Scripts`).
+- **Deterministic lockfile & offline mode**: `vita.lock` with SHA-256 verification, parallel downloads with live progress bar, local cache, `--offline`, and automatic `GITHUB_TOKEN`/`GH_TOKEN` support for `api.github.com`.
+- **Safe environment & parallel DAG tasks**: directory trust (`vita trust`), `.env` and profile loading (`vita env`), stateful clean revert (`__VITA_DIFF`) when leaving projects, and a parallel DAG task runner with SHA-256 source-file caching (`vita run`, `vita tasks`).
+- **Hybrid activation & tab completion**: fast shell hooks (`bash`, `zsh`, `fish`, `pwsh`), project-aware native `vita-shim`, and shell completions (`vita completion bash|zsh|fish|pwsh`).
 
 ## Installation
 
@@ -50,6 +53,7 @@ vita trust
 vita current
 vita run build
 vita doctor
+vita completion pwsh
 ```
 
 ## Uninstall

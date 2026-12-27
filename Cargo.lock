@@ -184,6 +184,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "clap_complete"
+version = "4.6.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a35200383f20018d41c14d1ab19c1727c697f544492143f7d93aa39f0187848"
+dependencies = [
+ "clap",
+]
+
+[[package]]
 name = "clap_derive"
 version = "4.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1587,10 +1596,11 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vita-cli"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "anstream",
  "clap",
+ "clap_complete",
  "serde",
  "serde_json",
  "tempfile",
@@ -1604,7 +1614,7 @@ dependencies = [
 
 [[package]]
 name = "vita-config"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "serde",
  "serde_json",
@@ -1615,7 +1625,7 @@ dependencies = [
 
 [[package]]
 name = "vita-core"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "flate2",
  "hex",
@@ -1635,7 +1645,7 @@ dependencies = [
 
 [[package]]
 name = "vita-env"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "serde",
  "serde_json",
@@ -1645,7 +1655,7 @@ dependencies = [
 
 [[package]]
 name = "vita-plugins"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "flate2",
  "mlua",
@@ -1661,7 +1671,7 @@ dependencies = [
 
 [[package]]
 name = "vita-shim"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "vita-config",
  "vita-env",
@@ -1669,7 +1679,7 @@ dependencies = [
 
 [[package]]
 name = "vita-store"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "flate2",
  "hex",
@@ -1689,7 +1699,7 @@ dependencies = [
 
 [[package]]
 name = "vita-tasks"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "hex",
  "serde",

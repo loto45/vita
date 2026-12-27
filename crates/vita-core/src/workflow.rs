@@ -70,6 +70,13 @@ pub fn resolve_environment(
     let env_loaded = trusted || allow_untrusted;
 
     let mut vars = toolchain_env_vars(paths, &config);
+    let mut bin_dirs = resolve_active_bin_dirs(paths, &config);
+
+    if let Some((venv_root, venv_bin)) = detect_project_venv(check_dir) {
+        vars.insert("VIRTUAL_ENV".to_string(), venv_root.display().to_string());
+        bin_dirs.insert(0, venv_bin);
+    }
+
     if env_loaded {
         for (key, value) in load_dotenv_files(&config.env_files)? {
             vars.insert(key, value);
@@ -79,8 +86,6 @@ pub fn resolve_environment(
         }
     }
 
-    let bin_dirs = resolve_active_bin_dirs(paths, &config);
-
     Ok(ResolvedEnvironment {
         trusted,
         env_loaded,
@@ -88,6 +93,28 @@ pub fn resolve_environment(
         bin_dirs,
         config,
     })
+}
+
+fn detect_project_venv(project_dir: &Path) -> Option<(PathBuf, PathBuf)> {
+    let venv_dir = project_dir.join(".venv");
+    if !venv_dir.join("pyvenv.cfg").is_file() {
+        return None;
+    }
+
+    let primary = if cfg!(windows) { "Scripts" } else { "bin" };
+    let fallback = if cfg!(windows) { "bin" } else { "Scripts" };
+
+    let primary_dir = venv_dir.join(primary);
+    if primary_dir.is_dir() {
+        return Some((venv_dir, primary_dir));
+    }
+
+    let fallback_dir = venv_dir.join(fallback);
+    if fallback_dir.is_dir() {
+        return Some((venv_dir, fallback_dir));
+    }
+
+    None
 }
 
 fn toolchain_env_vars(paths: &VitaPaths, config: &ResolvedConfig) -> BTreeMap<String, String> {
@@ -433,5 +460,26 @@ mod tests {
         assert_eq!(report.kept, 1);
         assert_eq!(report.removed.len(), 1);
         assert_eq!(report.removed[0].version, "18.20.0");
+    }
+
+    #[test]
+    fn activates_project_python_venv_when_present() {
+        let temp = tempdir().expect("tempdir");
+        let paths = test_paths(temp.path());
+        paths.ensure_directories().expect("dirs");
+
+        let project = temp.path().join("pyapp");
+        let venv = project.join(".venv");
+        let venv_bin = venv.join(if cfg!(windows) { "Scripts" } else { "bin" });
+        fs::create_dir_all(&venv_bin).expect("mkdir venv");
+        fs::write(venv.join("pyvenv.cfg"), "home = /usr/bin\n").expect("write pyvenv.cfg");
+
+        let resolved =
+            resolve_environment(&paths, &project, None, None, Vec::new(), false).expect("resolve");
+        assert_eq!(
+            resolved.vars.get("VIRTUAL_ENV").map(String::as_str),
+            Some(venv.to_string_lossy().as_ref())
+        );
+        assert_eq!(resolved.bin_dirs.first(), Some(&venv_bin));
     }
 }

@@ -263,6 +263,22 @@ echo \"O:$NODE_ENV:${{APP_SECRET:-UNSET}}:${{GO_FLAG:-UNSET}}:${{GOROOT:-UNSET}}
     assert!(!lines[2].contains("installs/node/20.18.0/bin"));
 }
 
+#[test]
+fn completion_generates_scripts_for_all_shells() {
+    let temp = tempdir().expect("tempdir");
+    let home = temp.path();
+
+    for shell in ["bash", "zsh", "fish", "pwsh"] {
+        let out = run_vita(home, home, &["completion", shell]);
+        assert!(out.status.success(), "completion failed for {shell}");
+        let script = String::from_utf8(out.stdout).expect("utf8");
+        assert!(
+            script.contains("vita"),
+            "completion output for {shell} did not reference vita"
+        );
+    }
+}
+
 fn run_vita(home: &Path, cwd: &Path, args: &[&str]) -> Output {
     Command::new(vita_bin())
         .args(args)

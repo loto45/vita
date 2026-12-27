@@ -212,6 +212,10 @@ pub fn install_single_with_progress(
         item.artifact.binary_name.as_deref(),
     )?;
 
+    if item.tool.eq_ignore_ascii_case("rust") {
+        assemble_rust_sysroot(staging.path())?;
+    }
+
     if !item.artifact.bin_paths.is_empty() {
         let meta = vita_env::InstallMetadata {
             bin_paths: item.artifact.bin_paths.clone(),
@@ -385,6 +389,75 @@ fn download_to_path(
     Ok(())
 }
 
+fn assemble_rust_sysroot(root: &Path) -> Result<(), StoreError> {
+    let rustc_dir = root.join("rustc");
+    if !rustc_dir.is_dir() {
+        return Ok(());
+    }
+
+    let entries = fs::read_dir(root).map_err(|source| StoreError::Io {
+        path: root.to_path_buf(),
+        source,
+    })?;
+
+    for entry in entries.filter_map(Result::ok) {
+        let component_dir = entry.path();
+        if !component_dir.is_dir() {
+            continue;
+        }
+        let Some(name) = component_dir.file_name().and_then(|value| value.to_str()) else {
+            continue;
+        };
+        let is_component = name.starts_with("rust-std-")
+            || matches!(name, "cargo" | "clippy-preview" | "rustfmt-preview");
+        if !is_component {
+            continue;
+        }
+
+        for subdir in ["lib", "bin"] {
+            let src = component_dir.join(subdir);
+            if src.is_dir() {
+                merge_directory_contents(&src, &rustc_dir.join(subdir))?;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn merge_directory_contents(src: &Path, dst: &Path) -> Result<(), StoreError> {
+    fs::create_dir_all(dst).map_err(|source| StoreError::Io {
+        path: dst.to_path_buf(),
+        source,
+    })?;
+
+    let entries = fs::read_dir(src).map_err(|source| StoreError::Io {
+        path: src.to_path_buf(),
+        source,
+    })?;
+
+    for entry in entries.filter_map(Result::ok) {
+        let src_path = entry.path();
+        let Some(file_name) = src_path.file_name() else {
+            continue;
+        };
+        if file_name == "manifest.in" {
+            continue;
+        }
+        let dst_path = dst.join(file_name);
+        if src_path.is_dir() {
+            merge_directory_contents(&src_path, &dst_path)?;
+        } else if !dst_path.exists() {
+            fs::copy(&src_path, &dst_path).map_err(|source| StoreError::Io {
+                path: dst_path,
+                source,
+            })?;
+        }
+    }
+
+    Ok(())
+}
+
 fn emit_progress(
     progress: Option<&ProgressCallback<'_>>,
     label: &str,
@@ -460,5 +533,36 @@ mod tests {
 
         uninstall_version(&paths, "demo", "1.0.0").expect("uninstall");
         assert!(!is_version_installed(&paths, "demo", "1.0.0"));
+    }
+
+    #[test]
+    fn assembles_standalone_rust_sysroot_components() {
+        let temp = tempdir().expect("tempdir");
+        let root = temp.path();
+
+        fs::create_dir_all(root.join("rustc/bin")).expect("mkdir rustc");
+        fs::write(root.join("rustc/bin/rustc"), b"rustc").expect("write rustc");
+
+        let std_lib =
+            root.join("rust-std-x86_64-pc-windows-msvc/lib/rustlib/x86_64-pc-windows-msvc/lib");
+        fs::create_dir_all(&std_lib).expect("mkdir std");
+        fs::write(std_lib.join("libstd.rlib"), b"std").expect("write std");
+        fs::write(
+            root.join("rust-std-x86_64-pc-windows-msvc/lib/manifest.in"),
+            b"meta",
+        )
+        .expect("write manifest");
+
+        fs::create_dir_all(root.join("cargo/bin")).expect("mkdir cargo");
+        fs::write(root.join("cargo/bin/cargo"), b"cargo").expect("write cargo");
+
+        assemble_rust_sysroot(root).expect("assemble sysroot");
+
+        assert!(
+            root.join("rustc/lib/rustlib/x86_64-pc-windows-msvc/lib/libstd.rlib")
+                .is_file()
+        );
+        assert!(root.join("rustc/bin/cargo").is_file());
+        assert!(!root.join("rustc/lib/manifest.in").exists());
     }
 }

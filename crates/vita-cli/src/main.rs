@@ -61,5 +61,6 @@ fn dispatch(cli: Cli) -> Result<ExitCode, String> {
         Commands::Sync(args) => commands::lock::execute_sync(&paths, version, &args, cli.json),
         Commands::Cache(args) => commands::cache::execute(&paths, &args, cli.json),
         Commands::Plugin(args) => commands::plugin::execute(&paths, version, &args, cli.json),
+        Commands::Completion(args) => Ok(commands::completion::execute(&args)),
     }
 }
