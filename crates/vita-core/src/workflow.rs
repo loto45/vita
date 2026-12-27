@@ -69,7 +69,7 @@ pub fn resolve_environment(
     let trusted = trust_store.is_trusted(check_dir);
     let env_loaded = trusted || allow_untrusted;
 
-    let mut vars = BTreeMap::new();
+    let mut vars = toolchain_env_vars(paths, &config);
     if env_loaded {
         for (key, value) in load_dotenv_files(&config.env_files)? {
             vars.insert(key, value);
@@ -88,6 +88,35 @@ pub fn resolve_environment(
         bin_dirs,
         config,
     })
+}
+
+fn toolchain_env_vars(paths: &VitaPaths, config: &ResolvedConfig) -> BTreeMap<String, String> {
+    let mut vars = BTreeMap::new();
+    for tool in config.tools.values() {
+        let Some(version) = resolve_installed_version(paths, &tool.name, &tool.version) else {
+            continue;
+        };
+        let install_root = vita_store::version_install_dir(paths, &tool.name, &version);
+        if !install_root.is_dir() {
+            continue;
+        }
+        match tool.name.as_str() {
+            "java" => {
+                let macos_home = install_root.join("Contents").join("Home");
+                let java_home = if macos_home.is_dir() {
+                    macos_home
+                } else {
+                    install_root
+                };
+                vars.insert("JAVA_HOME".to_string(), java_home.display().to_string());
+            }
+            "go" => {
+                vars.insert("GOROOT".to_string(), install_root.display().to_string());
+            }
+            _ => {}
+        }
+    }
+    vars
 }
 
 pub fn auto_install_if_trusted(

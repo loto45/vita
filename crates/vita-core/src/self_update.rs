@@ -177,9 +177,7 @@ pub fn run_self_update(
     };
 
     let installed_binaries = install_extracted_binaries(&paths.install_dir, &extracted)?;
-    if crate::shims::locate_shim_binary(paths).is_some() {
-        let _ = crate::shims::rebuild_shims(paths);
-    }
+    refresh_shims_with_new_binary(paths);
 
     Ok(SelfUpdateReport {
         current_version: current_normalized,
@@ -190,6 +188,24 @@ pub fn run_self_update(
         checksum_verified: true,
         installed_binaries,
     })
+}
+
+fn refresh_shims_with_new_binary(paths: &VitaPaths) {
+    let new_vita = paths.vita_binary();
+    if new_vita.is_file()
+        && std::process::Command::new(&new_vita)
+            .args(["shims", "--rebuild"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    {
+        return;
+    }
+
+    if crate::shims::locate_shim_binary(paths).is_some() {
+        let _ = crate::shims::rebuild_shims(paths);
+    }
 }
 
 pub fn normalize_version(raw: &str) -> &str {

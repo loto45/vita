@@ -248,6 +248,9 @@ main() {
     fi
 
     step_ok "Installed vita ${tag}" "-> ${INSTALL_DIR}"
+    if [ -x "${INSTALL_DIR}/vita" ] && "${INSTALL_DIR}/vita" shims --rebuild >/dev/null 2>&1; then
+        step_ok "Shims synchronized" ""
+    fi
     printf '\n'
 
     if [ "$ACTIVATE" -eq 1 ] && [ "$NO_MODIFY_PATH" -eq 0 ]; then

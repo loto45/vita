@@ -7,7 +7,7 @@ use vita_env::{ShellKind, VitaPaths, is_executable_file};
 
 use crate::self_update::current_target_triple;
 use crate::setup::profile_has_vita_activation;
-use crate::shims::locate_shim_binary;
+use crate::shims::{inspect_shims_health, locate_shim_binary};
 
 const COMPETING_MANAGERS: [&str; 7] = ["mise", "vfox", "asdf", "nvm", "pyenv", "fnm", "volta"];
 
@@ -43,6 +43,7 @@ pub fn run_doctor(paths: &VitaPaths, version: &str) -> DoctorReport {
     let checks = vec![
         check_vita_binary(paths),
         check_shim_binary(paths),
+        check_shims_health(paths),
         check_install_dir_in_path(paths),
         check_shell_activation(paths),
         check_directories(paths),
@@ -277,6 +278,35 @@ fn check_competing_managers(paths: &VitaPaths) -> DoctorCheck {
     }
 }
 
+fn check_shims_health(paths: &VitaPaths) -> DoctorCheck {
+    let summary = inspect_shims_health(paths);
+    if summary.stale == 0 && summary.outdated == 0 {
+        let message = if summary.total_desired == 0 {
+            "no tool shims yet".to_string()
+        } else {
+            format!("{} shims healthy", summary.total_desired)
+        };
+        return DoctorCheck {
+            id: "shims_health".to_string(),
+            label: "Shims integrity".to_string(),
+            status: CheckStatus::Ok,
+            message,
+            hint: None,
+        };
+    }
+
+    DoctorCheck {
+        id: "shims_health".to_string(),
+        label: "Shims integrity".to_string(),
+        status: CheckStatus::Warn,
+        message: format!(
+            "{} stale, {} outdated shim(s) detected",
+            summary.stale, summary.outdated
+        ),
+        hint: Some("Run 'vita shims --rebuild' to repair shims".to_string()),
+    }
+}
+
 fn is_dir_writable(dir: &Path) -> bool {
     tempfile::NamedTempFile::new_in(dir).is_ok()
 }
@@ -310,5 +340,34 @@ mod tests {
             .find(|check| check.id == "directories")
             .expect("directories check");
         assert_eq!(dir_check.status, CheckStatus::Ok);
+    }
+
+    #[test]
+    fn doctor_detects_stale_shims() {
+        let temp = tempdir().expect("tempdir");
+        let root = temp.path().to_string_lossy().to_string();
+        let map = HashMap::from([
+            ("HOME", root.as_str()),
+            ("VITA_HOME", root.as_str()),
+            ("VITA_INSTALL_DIR", root.as_str()),
+        ]);
+        let paths =
+            VitaPaths::from_lookup(|k| map.get(k).map(|v| (*v).to_string())).expect("paths");
+        paths.ensure_directories().expect("dirs");
+        fs::write(paths.shims_dir().join("vcruntime140.dll"), b"stale").expect("write stale");
+
+        let report = run_doctor(&paths, "0.1.6");
+        let shim_check = report
+            .checks
+            .iter()
+            .find(|check| check.id == "shims_health")
+            .expect("shims_health check");
+        assert_eq!(shim_check.status, CheckStatus::Warn);
+        assert!(
+            shim_check
+                .hint
+                .as_deref()
+                .is_some_and(|hint| hint.contains("vita shims --rebuild"))
+        );
     }
 }

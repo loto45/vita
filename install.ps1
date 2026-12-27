@@ -187,9 +187,18 @@ try {
         Write-Ok "PATH configured" "(user & current session)"
     }
 
+    $vitaExe = Join-Path $InstallDir "vita.exe"
+    if (Test-Path $vitaExe) {
+        try {
+            & $vitaExe shims --rebuild | Out-Null
+            Write-Ok "Shims synchronized"
+        } catch {
+        }
+    }
+
     Write-Host ""
     if ($Activate) {
-        & (Join-Path $InstallDir "vita.exe") setup --shell pwsh
+        & $vitaExe setup --shell pwsh
     } else {
         Write-Host "  Ready! Run: " -ForegroundColor Green -NoNewline
         Write-Host "vita setup --shell pwsh" -ForegroundColor Cyan

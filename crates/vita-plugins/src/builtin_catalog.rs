@@ -74,6 +74,10 @@ format = "tar_gz"
 [assets.windows-x64]
 url = "https://github.com/gleam-lang/gleam/releases/download/v{version}/gleam-v{version}-x86_64-pc-windows-msvc.zip"
 format = "zip"
+
+[assets.windows-arm64]
+url = "https://github.com/gleam-lang/gleam/releases/download/v{version}/gleam-v{version}-aarch64-pc-windows-msvc.zip"
+format = "zip"
 "#,
     ),
     (
@@ -138,6 +142,12 @@ format = "tar_gz"
 [assets.windows-x64]
 url = "https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-pc-windows-msvc.zip"
 format = "zip"
+strip_components = 0
+
+[assets.windows-arm64]
+url = "https://github.com/astral-sh/uv/releases/download/{version}/uv-aarch64-pc-windows-msvc.zip"
+format = "zip"
+strip_components = 0
 "#,
     ),
     (
@@ -211,6 +221,10 @@ format = "tar_gz"
 [assets.windows-x64]
 url = "https://github.com/casey/just/releases/download/{tag}/just-{version}-x86_64-pc-windows-msvc.zip"
 format = "zip"
+
+[assets.windows-arm64]
+url = "https://github.com/casey/just/releases/download/{tag}/just-{version}-aarch64-pc-windows-msvc.zip"
+format = "zip"
 "#,
     ),
 ];
@@ -260,6 +274,7 @@ pub fn load_builtin_catalog() -> Vec<(String, BuiltinCatalogPlugin)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::platform::{ArchKind, OsKind, Platform};
 
     #[test]
     fn parses_all_embedded_catalog_entries() {
@@ -267,6 +282,32 @@ mod tests {
         assert_eq!(entries.len(), CATALOG_ENTRIES.len());
         assert!(entries.iter().any(|(name, _)| name == "kotlin"));
         assert!(entries.iter().any(|(name, _)| name == "gleam"));
-        assert!(entries.iter().any(|(name, _)| name == "uv"));
+        let (_, uv) = entries
+            .iter()
+            .find(|(name, _)| name == "uv")
+            .expect("uv entry");
+        let client = reqwest::blocking::Client::new();
+        let win_spec = uv
+            .resolve_artifact(
+                &client,
+                "0.14.0",
+                Platform {
+                    os: OsKind::Windows,
+                    arch: ArchKind::X64,
+                },
+            )
+            .expect("uv windows artifact");
+        assert_eq!(win_spec.strip_components, 0);
+        let linux_spec = uv
+            .resolve_artifact(
+                &client,
+                "0.14.0",
+                Platform {
+                    os: OsKind::Linux,
+                    arch: ArchKind::X64,
+                },
+            )
+            .expect("uv linux artifact");
+        assert_eq!(linux_spec.strip_components, 1);
     }
 }

@@ -74,6 +74,33 @@ pub fn rebuild_shims(paths: &VitaPaths) -> Result<ShimReport, CoreError> {
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShimHealthSummary {
+    pub total_desired: usize,
+    pub stale: usize,
+    pub outdated: usize,
+}
+
+pub fn inspect_shims_health(paths: &VitaPaths) -> ShimHealthSummary {
+    let desired = discover_installed_executables(paths);
+    let shims_dir = paths.shims_dir();
+    let existing = list_existing_shims(&shims_dir).unwrap_or_default();
+    let stale = existing.difference(&desired).count();
+
+    let outdated = locate_shim_binary(paths).map_or(0, |shim_binary| {
+        desired
+            .iter()
+            .filter(|binary| needs_shim_refresh(&shims_dir.join(binary), &shim_binary))
+            .count()
+    });
+
+    ShimHealthSummary {
+        total_desired: desired.len(),
+        stale,
+        outdated,
+    }
+}
+
 fn list_existing_shims(shims_dir: &Path) -> Result<BTreeSet<String>, CoreError> {
     let mut names = BTreeSet::new();
     let entries = fs::read_dir(shims_dir).map_err(|source| CoreError::Io {

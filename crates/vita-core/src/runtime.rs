@@ -122,6 +122,12 @@ pub fn which_binary(
         }
     }
 
+    for dir in vita_env::installed_tool_bin_dirs(paths) {
+        if let Some(candidate) = vita_env::find_executable_in_dir(&dir, binary_name) {
+            return Ok(candidate);
+        }
+    }
+
     if let Some(path_var) = env::var_os("PATH") {
         let shims_dir = paths.shims_dir();
         for dir in env::split_paths(&path_var) {

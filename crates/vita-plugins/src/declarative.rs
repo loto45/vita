@@ -45,6 +45,8 @@ pub struct AssetTemplate {
     pub format: ArchiveFormat,
     pub binary_name: Option<String>,
     pub sha256: Option<String>,
+    pub strip_components: Option<usize>,
+    pub bin_paths: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone)]
@@ -213,8 +215,13 @@ impl ToolBackend for DeclarativePlugin {
             filename,
             sha256,
             format: asset.format,
-            strip_components: self.manifest.strip_components,
-            bin_paths: self.manifest.bin_paths.clone(),
+            strip_components: asset
+                .strip_components
+                .unwrap_or(self.manifest.strip_components),
+            bin_paths: asset
+                .bin_paths
+                .clone()
+                .unwrap_or_else(|| self.manifest.bin_paths.clone()),
             binary_name: asset.binary_name.clone().or_else(|| {
                 (asset.format == ArchiveFormat::RawBinary).then(|| self.manifest.name.clone())
             }),
