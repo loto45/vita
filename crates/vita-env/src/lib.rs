@@ -14,7 +14,10 @@ pub use discovery::{
 };
 pub use dotenv::{load_dotenv_file, load_dotenv_files, parse_dotenv};
 pub use error::EnvError;
-pub use hooks::{render_activation_script, render_env_exports, render_hook_env_script};
+pub use hooks::{
+    HookEnvState, VITA_DIFF_ENV_VAR, render_activation_script, render_env_exports,
+    render_hook_env_diff_script, render_hook_env_script,
+};
 pub use paths::{SHIM_BINARY_NAME, VITA_BINARY_NAME, VitaPaths};
 pub use shell::{ActivationMode, ShellKind};
 pub use trust::TrustStore;

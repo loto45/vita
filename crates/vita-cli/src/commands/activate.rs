@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 use vita_core::{auto_install_if_trusted, resolve_environment};
 use vita_env::{
-    VitaPaths, installed_tool_bin_dirs, render_activation_script, render_hook_env_script,
+    VitaPaths, installed_tool_bin_dirs, render_activation_script, render_hook_env_diff_script,
 };
 
 use crate::cli::{ActivateArgs, HookEnvArgs};
@@ -28,7 +28,16 @@ pub fn execute_hook_env(paths: &VitaPaths, version: &str, args: &HookEnvArgs) ->
             |resolved| (resolved.bin_dirs, resolved.vars),
         );
 
-    let script = render_hook_env_script(args.shell.into(), paths, &tool_dirs, &env_vars);
+    let current_env: BTreeMap<String, String> = env::vars().collect();
+    let current_path = env::var_os("PATH");
+    let script = render_hook_env_diff_script(
+        args.shell.into(),
+        paths,
+        &tool_dirs,
+        &env_vars,
+        &current_env,
+        current_path.as_deref(),
+    );
     print!("{script}");
     ExitCode::SUCCESS
 }
