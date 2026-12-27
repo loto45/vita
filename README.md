@@ -1,6 +1,6 @@
 # Vita
 
-[![CI](https://github.com/loto45/vita/actions/workflows/ci.yml/badge.svg)](https://github.com/loto45/vita/actions/workflows/ci.yml)
+[![CI](https://github.com/loto45/vita/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/loto45/vita/actions/workflows/ci.yml)
 
 Fast, reproducible runtime version, environment, and task manager written in Rust.
 
