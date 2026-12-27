@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Validate shell scripts
+        run: sh -n install.sh uninstall.sh scripts/install-local.sh
+
+      - name: Enforce zero comments
+        shell: bash
+        run: |
+          if rg -n '^\s*(//|/\*)' crates/; then
+            echo "Rust comments found"
+            exit 1
+          fi
+          if rg -n '^\s*#[^!]' install.sh uninstall.sh install.ps1 uninstall.ps1 .github/workflows/ci.yml .github/workflows/release.yml; then
+            echo "Script or workflow comments found"
+            exit 1
+          fi
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run platform Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Run workspace test suite
+        run: cargo test --workspace --locked
+
+      - name: Smoke test vita CLI
+        run: |
+          cargo run --locked -p vita-cli -- --version
+          cargo run --locked -p vita-cli -- --json paths
+          cargo run --locked -p vita-cli -- --json doctor

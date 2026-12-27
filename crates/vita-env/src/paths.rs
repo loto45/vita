@@ -163,23 +163,24 @@ mod tests {
     fn resolves_default_xdg_paths_from_home() {
         let env_map = HashMap::from([("HOME", "/tmp/vita-home")]);
         let paths = VitaPaths::from_lookup(lookup_from(&env_map)).expect("paths should resolve");
+        let base = PathBuf::from("/tmp/vita-home");
 
-        assert_eq!(
-            paths.config_dir,
-            PathBuf::from("/tmp/vita-home/.config/vita")
-        );
+        assert_eq!(paths.config_dir, base.join(".config").join("vita"));
         assert_eq!(
             paths.data_dir,
-            PathBuf::from("/tmp/vita-home/.local/share/vita")
+            base.join(".local").join("share").join("vita")
         );
-        assert_eq!(paths.cache_dir, PathBuf::from("/tmp/vita-home/.cache/vita"));
+        assert_eq!(paths.cache_dir, base.join(".cache").join("vita"));
         assert_eq!(
             paths.installs_dir(),
-            PathBuf::from("/tmp/vita-home/.local/share/vita/installs")
+            base.join(".local")
+                .join("share")
+                .join("vita")
+                .join("installs")
         );
         assert_eq!(
             paths.shims_dir(),
-            PathBuf::from("/tmp/vita-home/.local/share/vita/shims")
+            base.join(".local").join("share").join("vita").join("shims")
         );
     }
 
@@ -192,10 +193,11 @@ mod tests {
             ("VITA_INSTALL_DIR", "/usr/local/bin"),
         ]);
         let paths = VitaPaths::from_lookup(lookup_from(&env_map)).expect("paths should resolve");
+        let opt = PathBuf::from("/opt/vita");
 
         assert_eq!(paths.install_dir, PathBuf::from("/usr/local/bin"));
-        assert_eq!(paths.config_dir, PathBuf::from("/opt/vita/config"));
-        assert_eq!(paths.data_dir, PathBuf::from("/opt/vita/data"));
+        assert_eq!(paths.config_dir, opt.join("config"));
+        assert_eq!(paths.data_dir, opt.join("data"));
         assert_eq!(paths.cache_dir, PathBuf::from("/var/cache/vita"));
     }
 

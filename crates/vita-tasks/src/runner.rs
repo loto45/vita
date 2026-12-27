@@ -255,7 +255,7 @@ mod tests {
             (
                 "prepare".to_string(),
                 TaskConfig::Detailed(DetailedTaskConfig {
-                    run: format!("echo prep >> {}", marker.display()),
+                    run: format!("echo prep >> \"{}\"", marker.display()),
                     sources: vec!["input.txt".to_string()],
                     ..DetailedTaskConfig::default()
                 }),
@@ -263,7 +263,7 @@ mod tests {
             (
                 "build".to_string(),
                 TaskConfig::Detailed(DetailedTaskConfig {
-                    run: format!("echo build >> {}", marker.display()),
+                    run: format!("echo build >> \"{}\"", marker.display()),
                     depends: vec!["prepare".to_string()],
                     sources: vec!["input.txt".to_string()],
                     ..DetailedTaskConfig::default()

@@ -33,7 +33,14 @@ pub fn execute(paths: &VitaPaths, args: &ExecArgs) -> Result<ExitCode, String> {
         .split_first()
         .ok_or_else(|| "missing command to execute".to_string())?;
 
-    let mut command = Command::new(program);
+    let resolved_program = env_state
+        .bin_dirs
+        .iter()
+        .find_map(|dir| vita_env::find_executable_in_dir(dir, program));
+    let mut command = match &resolved_program {
+        Some(path) => Command::new(path),
+        None => Command::new(program),
+    };
     command.args(cmd_args).env("PATH", exec_path);
     for (key, value) in &env_state.vars {
         command.env(key, value);

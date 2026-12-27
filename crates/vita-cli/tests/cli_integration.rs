@@ -275,10 +275,17 @@ fn run_vita(home: &Path, cwd: &Path, args: &[&str]) -> Output {
 }
 
 fn write_fake_bin(path: &Path, output: &str) {
-    fs::write(path, format!("#!/bin/sh\necho {output}\n")).expect("write fake bin");
+    #[cfg(windows)]
+    {
+        let cmd_path = path.with_extension("cmd");
+        fs::write(&cmd_path, format!("@echo off\r\necho {output}\r\n"))
+            .expect("write fake cmd bin");
+    }
+
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
+        fs::write(path, format!("#!/bin/sh\necho {output}\n")).expect("write fake bin");
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("chmod");
     }
 }

@@ -437,7 +437,6 @@ fn escape_fish(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
-    use std::ffi::OsString;
 
     use super::*;
 
@@ -482,11 +481,14 @@ mod tests {
     #[test]
     fn diffs_and_reverts_paths_and_env_across_project_transitions() {
         let paths = sample_paths();
-        let node_bin = PathBuf::from("/home/tester/.local/share/vita/installs/node/20/bin");
-        let go_bin = PathBuf::from("/home/tester/.local/share/vita/installs/go/1.23/bin");
+        let node_bin = paths.installs_dir().join("node").join("20").join("bin");
+        let go_bin = paths.installs_dir().join("go").join("1.23").join("bin");
+        let node_str = node_bin.to_string_lossy().to_string();
+        let go_str = go_bin.to_string_lossy().to_string();
 
         let mut env_map = BTreeMap::from([("NODE_ENV".to_string(), "staging".to_string())]);
-        let base_path = OsString::from("/usr/local/bin:/usr/bin");
+        let base_path =
+            env::join_paths([Path::new("/usr/local/bin"), Path::new("/usr/bin")]).expect("join");
 
         let enter_node = render_hook_env_diff_script(
             ShellKind::Bash,
@@ -499,7 +501,7 @@ mod tests {
             &env_map,
             Some(&base_path),
         );
-        assert!(enter_node.contains("installs/node/20/bin"));
+        assert!(enter_node.contains(&node_str));
         assert!(enter_node.contains("export NODE_ENV='development'"));
         assert!(enter_node.contains("export API_KEY='secret'"));
         assert!(enter_node.contains("export __VITA_DIFF="));
@@ -517,12 +519,14 @@ mod tests {
             VITA_DIFF_ENV_VAR.to_string(),
             serde_json::to_string(&state_node).expect("serialize node state"),
         );
-        let path_in_node = OsString::from(format!(
-            "{}:{}:{}:/usr/local/bin:/usr/bin",
-            node_bin.display(),
-            paths.shims_dir().display(),
-            paths.install_dir.display()
-        ));
+        let path_in_node = env::join_paths([
+            node_bin.as_path(),
+            paths.shims_dir().as_path(),
+            paths.install_dir.as_path(),
+            Path::new("/usr/local/bin"),
+            Path::new("/usr/bin"),
+        ])
+        .expect("join node path");
 
         let switch_to_go = render_hook_env_diff_script(
             ShellKind::Bash,
@@ -535,8 +539,8 @@ mod tests {
             &env_map,
             Some(&path_in_node),
         );
-        assert!(!switch_to_go.contains("installs/node/20/bin"));
-        assert!(switch_to_go.contains("installs/go/1.23/bin"));
+        assert!(!switch_to_go.contains(&node_str));
+        assert!(switch_to_go.contains(&go_str));
         assert!(switch_to_go.contains("unset API_KEY"));
         assert!(switch_to_go.contains("export NODE_ENV='production'"));
         assert!(switch_to_go.contains("export GOROOT='/home/tester/go'"));
@@ -555,12 +559,14 @@ mod tests {
             VITA_DIFF_ENV_VAR.to_string(),
             serde_json::to_string(&state_go).expect("serialize go state"),
         );
-        let path_in_go = OsString::from(format!(
-            "{}:{}:{}:/usr/local/bin:/usr/bin",
-            go_bin.display(),
-            paths.shims_dir().display(),
-            paths.install_dir.display()
-        ));
+        let path_in_go = env::join_paths([
+            go_bin.as_path(),
+            paths.shims_dir().as_path(),
+            paths.install_dir.as_path(),
+            Path::new("/usr/local/bin"),
+            Path::new("/usr/bin"),
+        ])
+        .expect("join go path");
 
         let leave_all = render_hook_env_diff_script(
             ShellKind::Bash,
@@ -570,7 +576,7 @@ mod tests {
             &env_map,
             Some(&path_in_go),
         );
-        assert!(!leave_all.contains("installs/go/1.23/bin"));
+        assert!(!leave_all.contains(&go_str));
         assert!(leave_all.contains("export NODE_ENV='staging'"));
         assert!(leave_all.contains("unset GOROOT"));
         assert!(leave_all.contains("unset __VITA_DIFF"));
@@ -579,9 +585,11 @@ mod tests {
     #[test]
     fn renders_pwsh_and_fish_unsets_and_path_updates() {
         let paths = sample_paths();
+        let java_bin = paths.installs_dir().join("java").join("21").join("bin");
+        let java_str = java_bin.to_string_lossy().to_string();
         let state = HookEnvState {
             prev_env: BTreeMap::from([("JAVA_HOME".to_string(), None)]),
-            added_paths: vec![PathBuf::from("/tmp/java/bin")],
+            added_paths: vec![java_bin.clone()],
         };
         let env_map = BTreeMap::from([
             ("JAVA_HOME".to_string(), "/tmp/java".to_string()),
@@ -590,7 +598,8 @@ mod tests {
                 serde_json::to_string(&state).expect("serialize"),
             ),
         ]);
-        let current_path = OsString::from("/tmp/java/bin:/usr/bin");
+        let current_path = env::join_paths([java_bin.as_path(), Path::new("/usr/bin")])
+            .expect("join current path");
 
         let pwsh = render_hook_env_diff_script(
             ShellKind::Pwsh,
@@ -603,7 +612,7 @@ mod tests {
         assert!(pwsh.contains("Remove-Item -Path 'Env:JAVA_HOME' -ErrorAction SilentlyContinue"));
         assert!(pwsh.contains("Remove-Item -Path 'Env:__VITA_DIFF' -ErrorAction SilentlyContinue"));
         assert!(pwsh.contains("$env:PATH = "));
-        assert!(!pwsh.contains("/tmp/java/bin"));
+        assert!(!pwsh.contains(&java_str));
 
         let fish = render_hook_env_diff_script(
             ShellKind::Fish,
@@ -616,6 +625,6 @@ mod tests {
         assert!(fish.contains("set -e JAVA_HOME"));
         assert!(fish.contains("set -e __VITA_DIFF"));
         assert!(fish.contains("set -gx PATH "));
-        assert!(!fish.contains("/tmp/java/bin"));
+        assert!(!fish.contains(&java_str));
     }
 }

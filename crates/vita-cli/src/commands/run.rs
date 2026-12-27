@@ -154,7 +154,14 @@ fn run_script_file(
         return Ok(ExitCode::SUCCESS);
     }
 
-    let mut command = Command::new(runner.program);
+    let resolved_runner = env_state
+        .bin_dirs
+        .iter()
+        .find_map(|dir| vita_env::find_executable_in_dir(dir, runner.program));
+    let mut command = match &resolved_runner {
+        Some(path) => Command::new(path),
+        None => Command::new(runner.program),
+    };
     command
         .args(&runner.prefix_args)
         .arg(file_path)
