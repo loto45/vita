@@ -68,7 +68,7 @@ impl VitaLockfile {
         })?;
         toml::from_str(&raw).map_err(|source| StoreError::LockfileParse {
             path: path.to_path_buf(),
-            source,
+            source: Box::new(source),
         })
     }
 

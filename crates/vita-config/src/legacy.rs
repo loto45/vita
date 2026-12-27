@@ -98,7 +98,7 @@ fn collect_rust_toolchain(
         let parsed: toml::Value =
             toml::from_str(&content).map_err(|source| ConfigError::TomlParse {
                 path: toml_path.clone(),
-                source,
+                source: Box::new(source),
             })?;
         if let Some(channel) = parsed
             .get("toolchain")
@@ -245,7 +245,7 @@ fn collect_mise_toml(
     let parsed: toml::Value =
         toml::from_str(&content).map_err(|source| ConfigError::TomlParse {
             path: path.clone(),
-            source,
+            source: Box::new(source),
         })?;
 
     let Some(tools) = parsed.get("tools").and_then(toml::Value::as_table) else {

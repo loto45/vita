@@ -158,7 +158,7 @@ impl VitaConfig {
         })?;
         toml::from_str(&raw).map_err(|source| ConfigError::TomlParse {
             path: path.to_path_buf(),
-            source,
+            source: Box::new(source),
         })
     }
 

@@ -26,7 +26,7 @@ pub enum StoreError {
     LockfileParse {
         path: PathBuf,
         #[source]
-        source: toml::de::Error,
+        source: Box<toml::de::Error>,
     },
     #[error("failed to serialize lockfile: {0}")]
     LockfileSerialize(#[from] toml::ser::Error),
